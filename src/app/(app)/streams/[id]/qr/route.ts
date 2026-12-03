@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getCurrentUser } from "@/server/auth/session";
-import { StreamError, getStreamForHost } from "@/server/streams/service";
+import { StreamError } from "@/server/streams/service";
+import { getStreamAccess } from "@/server/streams/access";
 import { qrPng, qrSvg, watchUrl } from "@/server/streams/share";
 
 /** Downloads the viewer-link QR code as PNG (default) or SVG. Host-only. */
@@ -10,7 +11,7 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/streams/[id]
   const { id } = await ctx.params;
   let slug: string;
   try {
-    slug = (await getStreamForHost(id, user.id)).slug;
+    slug = (await getStreamAccess(id, user.id)).stream.slug;
   } catch (err) {
     if (err instanceof StreamError) return NextResponse.json({ error: "not_found" }, { status: 404 });
     throw err;

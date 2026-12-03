@@ -2,7 +2,7 @@ import type { NextRequest } from "next/server";
 import { errorResponse, json } from "@/server/http";
 import { rateLimit } from "@/server/rate-limit";
 import { metaFromHeaders } from "@/server/request";
-import { accessCookieName, getViewerState, getViewerStream } from "@/server/streams/broadcast";
+import { accessCookieName, inviteCookieName, getViewerState, getViewerStream } from "@/server/streams/broadcast";
 
 /** Polled by the viewer page while waiting for the host to go live. */
 export async function GET(request: NextRequest, ctx: RouteContext<"/api/public/watch/[slug]/state">) {
@@ -12,7 +12,10 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/public/w
   try {
     const stream = await getViewerStream(slug);
     if (!stream) return json({ error: "not_found" }, 404);
-    const state = await getViewerState(slug, request.cookies.get(accessCookieName(stream.id))?.value, meta);
+    const state = await getViewerState(slug, {
+        pass: request.cookies.get(accessCookieName(stream.id))?.value,
+        invite: request.cookies.get(inviteCookieName(stream.id))?.value,
+      }, meta);
     return state ? json(state) : json({ error: "not_found" }, 404);
   } catch (err) {
     return errorResponse(err, "watch.state");

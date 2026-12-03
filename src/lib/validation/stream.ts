@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const PRIVACY_OPTIONS = ["public", "unlisted", "private"] as const;
+export const PRIVACY_OPTIONS = ["public", "unlisted", "private", "invite"] as const;
 export type Privacy = (typeof PRIVACY_OPTIONS)[number];
 
 /** HTML checkboxes send "on" when ticked and nothing at all when not. */
@@ -26,6 +26,34 @@ export const streamFormSchema = z
       .transform((v) => v || null),
     chatEnabled: checkbox,
     recordingEnabled: checkbox,
+    /** ISO instant computed in the browser from the host's local date/time. Empty = not scheduled. */
+    scheduledAt: z
+      .string()
+      .nullish()
+      .transform((v, ctx) => {
+        if (!v) return null;
+        const d = new Date(v);
+        if (Number.isNaN(d.getTime())) {
+          ctx.addIssue({ code: "custom", message: "Enter a valid date and time" });
+          return z.NEVER;
+        }
+        return d;
+      }),
+    scheduledDurationMin: z.coerce
+      .number()
+      .int()
+      .min(15)
+      .max(12 * 60)
+      .nullish()
+      .catch(60)
+      .transform((v) => v ?? 60),
+    scheduledTz: z
+      .string()
+      .max(64)
+      .regex(/^[A-Za-z0-9_+\-/]*$/)
+      .nullish()
+      .catch(null)
+      .transform((v) => v || null),
   });
 
 export type StreamFormInput = z.infer<typeof streamFormSchema>;

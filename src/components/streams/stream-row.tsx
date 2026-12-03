@@ -20,11 +20,14 @@ export function StreamThumb({ title, url }: { title: string; url: string | null 
 }
 
 export function StreamRow({ stream, now }: { stream: StreamListItem; now: Date }) {
-  const when = stream.lastLiveAt
-    ? stream.status === "live"
+  const when =
+    stream.status === "live"
       ? "Live now"
-      : `Last live ${formatRelative(stream.lastLiveAt, now)}`
-    : `Created ${formatRelative(stream.createdAt, now)}`;
+      : stream.scheduledAt && stream.scheduledAt > now
+        ? `Starts ${formatRelative(stream.scheduledAt, now)}`
+        : stream.lastLiveAt
+          ? `Last live ${formatRelative(stream.lastLiveAt, now)}`
+          : `Created ${formatRelative(stream.createdAt, now)}`;
   return (
     <li>
       <Link

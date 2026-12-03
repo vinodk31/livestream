@@ -76,6 +76,9 @@ export async function createStream(
           chatEnabled: input.chatEnabled,
           recordingEnabled: input.recordingEnabled,
           thumbnailUrl,
+          scheduledAt: input.scheduledAt,
+          scheduledDurationMin: input.scheduledAt ? input.scheduledDurationMin : null,
+          scheduledTz: input.scheduledAt ? input.scheduledTz : null,
         })
         .returning();
       await audit({ action: "stream.created", actorId: hostId, targetType: "stream", targetId: row!.id, ip: meta.ip });
@@ -106,6 +109,9 @@ export async function updateStream(
       passcodeHash,
       chatEnabled: input.chatEnabled,
       recordingEnabled: input.recordingEnabled,
+      scheduledAt: input.scheduledAt,
+      scheduledDurationMin: input.scheduledAt ? input.scheduledDurationMin : null,
+      scheduledTz: input.scheduledAt ? input.scheduledTz : null,
     })
     .where(and(eq(streams.id, streamId), eq(streams.hostId, hostId)))
     .returning();

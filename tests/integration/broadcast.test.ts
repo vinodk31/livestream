@@ -68,7 +68,7 @@ describe("going live", () => {
     expect(row!.status).toBe("live");
     expect(row!.lastLiveAt).toBeInstanceOf(Date);
     expect(lk.rooms.get(roomForStream(s.id))?.maxParticipants).toBe(PLANS.free.maxConcurrentViewers + 3);
-    expect(lk.tokens.at(-1)).toMatchObject({ identity: "host", grant: { canPublish: true, canPublishData: true } });
+    expect(lk.tokens.at(-1)).toMatchObject({ identity: expect.stringMatching(/^host_/), grant: { canPublish: true, canPublishData: true } });
   });
 
   it("requires a verified email and an enabled stream", async () => {
@@ -128,7 +128,7 @@ describe("heartbeat and ending", () => {
 
   it("ends the broadcast: stream ended, room closed, watch time rolled up", async () => {
     const s = await liveStream();
-    const v = await joinAsViewer(s.slug, undefined, "Ann", meta);
+    const v = await joinAsViewer(s.slug, {}, "Ann", meta);
     await t.db
       .update(viewerStats)
       .set({ joinedAt: new Date(Date.now() - 120_000), leftAt: new Date() })
@@ -145,9 +145,9 @@ describe("heartbeat and ending", () => {
 
   it("automatically ends broadcasts whose host stopped sending heartbeats", async () => {
     const s = await liveStream();
-    expect((await getViewerState(s.slug, undefined, meta))?.status).toBe("live");
+    expect((await getViewerState(s.slug, {}, meta))?.status).toBe("live");
     await staleify(s.id);
-    expect((await getViewerState(s.slug, undefined, meta))?.status).toBe("ended");
+    expect((await getViewerState(s.slug, {}, meta))?.status).toBe("ended");
     const [session] = await t.db.select().from(streamSessions).where(eq(streamSessions.streamId, s.id));
     expect(session!.endedAt).toBeInstanceOf(Date);
 
@@ -160,14 +160,14 @@ describe("heartbeat and ending", () => {
 describe("viewers", () => {
   it("can't join until the stream is live", async () => {
     const s = await createStream(hostId, form(), meta);
-    expect((await getViewerState(s.slug, undefined, meta))?.status).toBe("idle");
-    await expect(joinAsViewer(s.slug, undefined, "A", meta)).rejects.toMatchObject({ code: "not_live" });
-    expect(await getViewerState("doesnotexist", undefined, meta)).toBeNull();
+    expect((await getViewerState(s.slug, {}, meta))?.status).toBe("idle");
+    await expect(joinAsViewer(s.slug, {}, "A", meta)).rejects.toMatchObject({ code: "not_live" });
+    expect(await getViewerState("doesnotexist", {}, meta)).toBeNull();
   });
 
   it("issues watch-only tokens, records the join and sanitises names", async () => {
     const s = await liveStream();
-    const v = await joinAsViewer(s.slug, undefined, "  <b>Ann</b> 😀 ", { ...meta, country: "IN" });
+    const v = await joinAsViewer(s.slug, {}, "  <b>Ann</b> 😀 ", { ...meta, country: "IN" });
     expect(v).toMatchObject({ wsUrl: "wss://fake.livekit.test", chatEnabled: true });
     const tok = lk.tokens.at(-1)!;
     expect(tok.identity).toMatch(/^v_/);
@@ -180,7 +180,7 @@ describe("viewers", () => {
 
   it("gives viewers no chat permission when chat is off", async () => {
     const s = await liveStream({ chatEnabled: undefined });
-    const v = await joinAsViewer(s.slug, undefined, "A", meta);
+    const v = await joinAsViewer(s.slug, {}, "A", meta);
     expect(v.chatEnabled).toBe(false);
     expect(lk.tokens.at(-1)!.grant).toMatchObject({ canPublishData: false });
   });
@@ -189,12 +189,12 @@ describe("viewers", () => {
     const s = await liveStream();
     const max = PLANS.free.maxConcurrentViewers;
     lk.addParticipants(roomForStream(s.id), ["host", ...Array.from({ length: max }, (_, i) => `v_${i}`)]);
-    await expect(joinAsViewer(s.slug, undefined, "Late", meta)).rejects.toMatchObject({ code: "full" });
+    await expect(joinAsViewer(s.slug, {}, "Late", meta)).rejects.toMatchObject({ code: "full" });
   });
 
   it("measures watch time only from correctly signed pings while live", async () => {
     const s = await liveStream();
-    const v = await joinAsViewer(s.slug, undefined, "A", meta);
+    const v = await joinAsViewer(s.slug, {}, "A", meta);
     expect(await recordViewerPing(v.viewerId, v.pingKey)).toBe(true);
     expect(await recordViewerPing(v.viewerId, v.pingKey + "x")).toBe(false);
     expect(await recordViewerPing("not-a-uuid", v.pingKey)).toBe(false);
@@ -206,17 +206,17 @@ describe("viewers", () => {
 describe("private streams", () => {
   it("lock until the right passcode; changing the passcode re-locks", async () => {
     const s = await liveStream({ privacy: "private", passcode: "open-sesame" });
-    expect((await getViewerState(s.slug, undefined, meta))?.status).toBe("locked");
-    await expect(joinAsViewer(s.slug, undefined, "A", meta)).rejects.toMatchObject({ code: "locked" });
+    expect((await getViewerState(s.slug, {}, meta))?.status).toBe("locked");
+    await expect(joinAsViewer(s.slug, {}, "A", meta)).rejects.toMatchObject({ code: "locked" });
     await expect(unlockWithPasscode(s.slug, "wrong")).rejects.toMatchObject({ code: "bad_passcode" });
 
     const { cookie } = await unlockWithPasscode(s.slug, " open-sesame ");
-    expect((await getViewerState(s.slug, cookie, meta))?.status).toBe("live");
-    await joinAsViewer(s.slug, cookie, "A", meta);
-    await expect(joinAsViewer(s.slug, cookie + "x", "A", meta)).rejects.toMatchObject({ code: "locked" });
+    expect((await getViewerState(s.slug, { pass: cookie }, meta))?.status).toBe("live");
+    await joinAsViewer(s.slug, { pass: cookie }, "A", meta);
+    await expect(joinAsViewer(s.slug, { pass: cookie + "x" }, "A", meta)).rejects.toMatchObject({ code: "locked" });
 
     await updateStream(s.id, hostId, form({ privacy: "private", passcode: "new-code-1" }), meta);
-    expect((await getViewerState(s.slug, cookie, meta))?.status).toBe("locked");
+    expect((await getViewerState(s.slug, { pass: cookie }, meta))?.status).toBe("locked");
   });
 });
 

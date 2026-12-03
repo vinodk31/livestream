@@ -10,6 +10,8 @@ import { cn } from "@/lib/utils";
 import { requireUser } from "@/server/auth/session";
 import { sweepHostStale } from "@/server/streams/broadcast";
 import { listStreams, type StreamStatusFilter } from "@/server/streams/queries";
+import { listSharedStreams } from "@/server/invites/service";
+import { PrivacyBadge, StatusBadge } from "@/components/streams/stream-badges";
 
 export const metadata: Metadata = { title: "My Streams" };
 
@@ -35,7 +37,7 @@ export default async function StreamsPage({ searchParams }: PageProps<"/streams"
 
   await sweepHostStale(user.id, { ip: null, userAgent: null });
   const now = new Date();
-  const result = await listStreams(user.id, { status, query, page });
+  const [result, shared] = await Promise.all([listStreams(user.id, { status, query, page }), listSharedStreams(user.id)]);
   const filtered = status !== "all" || query !== "";
 
   const href = (next: { status?: StreamStatusFilter; page?: number }) => {
@@ -132,6 +134,34 @@ export default async function StreamsPage({ searchParams }: PageProps<"/streams"
           )}
         </CardContent>
       </Card>
+
+      {shared.length > 0 && (
+        <section aria-labelledby="shared-heading" className="grid gap-3">
+          <h2 id="shared-heading" className="text-lg font-semibold">
+            Shared with you
+          </h2>
+          <Card className="py-2">
+            <CardContent className="px-0">
+              <ul className="divide-y">
+                {shared.map((s) => (
+                  <li key={s.id}>
+                    <Link href={`/streams/${s.id}`} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 hover:bg-accent">
+                      <span className="grid gap-0.5">
+                        <span className="font-medium">{s.title}</span>
+                        <span className="text-xs text-muted-foreground">Co-host · owned by {s.ownerName}</span>
+                      </span>
+                      <span className="flex items-center gap-1.5">
+                        <StatusBadge status={s.status} />
+                        <PrivacyBadge privacy={s.privacy} />
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </CardContent>
+          </Card>
+        </section>
+      )}
 
       {result.pageCount > 1 && (
         <nav aria-label="Pagination" className="flex items-center justify-between text-sm">

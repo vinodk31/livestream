@@ -48,7 +48,8 @@ export function ChatPanel({
         const data = JSON.parse(decoder.decode(payload)) as { text?: unknown; name?: unknown };
         const text = typeof data.text === "string" ? data.text.trim() : "";
         if (!text) return;
-        const fromHost = participant?.identity === "host";
+        // host_<id> = owner or co-host; host_obs never chats. Identities are server-assigned.
+        const fromHost = !!participant?.identity.startsWith("host_");
         setMessages((m) =>
           [
             ...m,

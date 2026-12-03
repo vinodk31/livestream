@@ -14,6 +14,9 @@ describe("stream form validation", () => {
       passcode: null,
       chatEnabled: false,
       recordingEnabled: false,
+      scheduledAt: null,
+      scheduledDurationMin: 60,
+      scheduledTz: null,
     });
     expect(streamFormSchema.parse({ ...base, chatEnabled: "on" }).chatEnabled).toBe(true);
   });
@@ -29,6 +32,25 @@ describe("stream form validation", () => {
     const r = streamFormSchema.safeParse({ ...base, ...over });
     expect(r.success).toBe(false);
     expect(r.error!.issues[0]!.path[0]).toBe(field);
+  });
+});
+
+describe("schedule fields", () => {
+  const base = { title: "T", description: "", privacy: "invite", passcode: "" };
+  it("parses the browser-computed instant, duration and time zone", () => {
+    const r = streamFormSchema.parse({
+      ...base,
+      scheduledAt: "2026-12-06T13:30:00.000Z",
+      scheduledDurationMin: "90",
+      scheduledTz: "Asia/Kolkata",
+    });
+    expect(r.scheduledAt?.toISOString()).toBe("2026-12-06T13:30:00.000Z");
+    expect(r).toMatchObject({ privacy: "invite", scheduledDurationMin: 90, scheduledTz: "Asia/Kolkata" });
+  });
+  it("rejects garbage dates and clamps nonsense durations and zones", () => {
+    expect(streamFormSchema.safeParse({ ...base, scheduledAt: "not a date" }).success).toBe(false);
+    const r = streamFormSchema.parse({ ...base, scheduledAt: "2026-12-06T13:30:00Z", scheduledDurationMin: "99999", scheduledTz: "<script>" });
+    expect(r).toMatchObject({ scheduledDurationMin: 60, scheduledTz: null });
   });
 });
 

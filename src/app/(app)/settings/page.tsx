@@ -10,12 +10,14 @@ import {
 import { PLANS } from "@/lib/plans";
 import { countActiveSessions } from "@/server/account/service";
 import { requireUser } from "@/server/auth/session";
+import { getReferralSummary } from "@/server/invites/service";
+import { InviteFriends } from "@/components/settings/invite-friends";
 
 export const metadata: Metadata = { title: "Settings" };
 
 export default async function SettingsPage() {
   const user = await requireUser("/settings");
-  const activeSessions = await countActiveSessions(user.id);
+  const [activeSessions, referrals] = await Promise.all([countActiveSessions(user.id), getReferralSummary(user.id)]);
   const plan = PLANS[user.plan];
 
   return (
@@ -52,6 +54,20 @@ export default async function SettingsPage() {
         </CardHeader>
         <CardContent>
           <RevokeSessionsForm otherDevices={Math.max(0, activeSessions - 1)} />
+        </CardContent>
+      </Card>
+
+      <Card id="invite">
+        <CardHeader>
+          <CardTitle>Invite friends</CardTitle>
+          <CardDescription>Know someone who streams events, services or classes? Invite them to InstantLive.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <InviteFriends
+            link={referrals.link}
+            joined={referrals.joined.map((j) => ({ id: j.id, name: j.name }))}
+            pending={referrals.pending.map((p) => ({ email: p.email, emailError: p.emailError }))}
+          />
         </CardContent>
       </Card>
 

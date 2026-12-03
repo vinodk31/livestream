@@ -1,0 +1,318 @@
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { eq } from "drizzle-orm";
+import { streamInvites, streamSessions, streams, users } from "@/server/db/schema";
+import * as auth from "@/server/auth/service";
+import { sentEmails } from "@/server/email";
+import { __setLiveKitForTesting } from "@/server/livekit";
+import { PLANS } from "@/lib/plans";
+import { streamFormSchema } from "@/lib/validation/stream";
+import { createStream, deleteStream, updateStream } from "@/server/streams/service";
+import {
+  getOrCreateObsSettings,
+  getViewerStream,
+  heartbeat,
+  inviteCookieValue,
+  joinAsViewer,
+  resolveViewerAccess,
+  startBroadcast,
+  unlockWithPasscode,
+} from "@/server/streams/broadcast";
+import {
+  acceptCohostInvite,
+  addGuests,
+  canSignUp,
+  getCohostInvite,
+  getOrCreateReferralCode,
+  getReferralSummary,
+  inviteCohost,
+  listCohosts,
+  listGuests,
+  listSharedStreams,
+  notifyGuestsLive,
+  openInvite,
+  parseGuestList,
+  recordSignupReferral,
+  removeCohost,
+  sendAccountInvites,
+  setGuestRevoked,
+} from "@/server/invites/service";
+import { setupTestDb } from "../support/db";
+import { createFakeLiveKit } from "../support/fake-livekit";
+
+const meta = { ip: "203.0.113.40", userAgent: "vitest" };
+const form = (over: Record<string, unknown> = {}) =>
+  streamFormSchema.parse({ title: "Family wedding", description: "", privacy: "invite", passcode: "", ...over });
+
+let t: Awaited<ReturnType<typeof setupTestDb>>;
+let lk: ReturnType<typeof createFakeLiveKit>;
+let ownerId: string;
+
+async function makeUser(name: string, email: string, verified = true) {
+  const { user } = await auth.register({ name, email, password: "correct-horse-1" }, meta);
+  if (verified) await t.db.update(users).set({ emailVerifiedAt: new Date() }).where(eq(users.id, user.id));
+  return user.id;
+}
+
+beforeAll(async () => {
+  t = await setupTestDb();
+});
+afterAll(async () => {
+  __setLiveKitForTesting(undefined);
+  await t.close();
+});
+beforeEach(async () => {
+  await t.reset();
+  lk = createFakeLiveKit();
+  __setLiveKitForTesting(lk);
+  ownerId = await makeUser("Priya Host", "owner@example.com");
+  sentEmails.length = 0;
+});
+afterEach(() => vi.unstubAllEnvs());
+
+const tokenOf = (link: string) => link.split("/i/")[1]!;
+
+describe("guest list", () => {
+  it("adds guests with personal links and emails them, with a calendar file when scheduled", async () => {
+    const s = await createStream(ownerId, form({ scheduledAt: "2026-12-20T13:30:00Z", scheduledDurationMin: "120", scheduledTz: "Asia/Kolkata" }), meta);
+    const { entries } = parseGuestList("Asha <asha@example.com>\nbob@example.com\nGrandma");
+    expect(await addGuests(s.id, ownerId, entries, { sendEmails: true }, meta)).toEqual({ added: 3, skipped: 0 });
+
+    const guests = await listGuests(s.id, ownerId);
+    expect(guests).toHaveLength(3);
+    expect(new Set(guests.map((g) => g.link)).size).toBe(3);
+    const asha = guests.find((g) => g.email === "asha@example.com")!;
+    expect(asha.link).toMatch(/\/i\/[A-Za-z0-9_-]{24}$/);
+    expect(asha.emailedAt).toBeInstanceOf(Date);
+    expect(guests.find((g) => g.name === "Grandma")!.emailedAt).toBeNull(); // link only
+
+    expect(sentEmails).toHaveLength(2);
+    const mail = sentEmails.find((m) => m.to === "asha@example.com")!;
+    expect(mail.subject).toContain("Family wedding");
+    expect(mail.text).toContain(asha.link);
+    expect(mail.text).toMatch(/December 20, 2026 at 7:00\s?PM \(GMT\+5:30\)/);
+    const ics = mail.attachments?.[0];
+    expect(ics?.filename).toBe("invite.ics");
+    expect(ics?.content).toContain("DTSTART:20261220T133000Z");
+    expect(ics?.content).toContain(asha.link); // calendar entry opens their personal link
+
+    // Re-adding the same email is skipped.
+    expect(await addGuests(s.id, ownerId, [{ name: null, email: "ASHA@example.com" }], { sendEmails: false }, meta)).toEqual({ added: 0, skipped: 1 });
+  });
+
+  it("enforces the plan's guest limit and hides the list from strangers", async () => {
+    const s = await createStream(ownerId, form(), meta);
+    const max = PLANS.free.maxGuestsPerStream;
+    const many = Array.from({ length: max + 1 }, (_, i) => ({ name: `G${i}`, email: null }));
+    await expect(addGuests(s.id, ownerId, many, { sendEmails: false }, meta)).rejects.toMatchObject({ code: "limit_reached" });
+    const stranger = await makeUser("S", "s@example.com");
+    await expect(listGuests(s.id, stranger)).rejects.toMatchObject({ code: "not_found" });
+    await expect(addGuests(s.id, stranger, [{ name: "x", email: null }], { sendEmails: false }, meta)).rejects.toMatchObject({ code: "not_found" });
+  });
+});
+
+describe("invite links and access", () => {
+  async function invited(privacy: string, over: Record<string, unknown> = {}) {
+    const s = await createStream(ownerId, form({ privacy, ...over }), meta);
+    await addGuests(s.id, ownerId, [{ name: "Asha", email: "asha@example.com" }], { sendEmails: false }, meta);
+    const [g] = await listGuests(s.id, ownerId);
+    const opened = (await openInvite(tokenOf(g!.link)))!;
+    return { s, guest: g!, opened, cookie: inviteCookieValue(s.id, opened.inviteId) };
+  }
+
+  it("opening a link records it and grants access to an invite-only stream", async () => {
+    const { s, opened, cookie } = await invited("invite");
+    expect(opened).toMatchObject({ slug: s.slug, name: "Asha" });
+    await openInvite(tokenOf((await listGuests(s.id, ownerId))[0]!.link));
+    const [g] = await listGuests(s.id, ownerId);
+    expect(g).toMatchObject({ openCount: 2 });
+    expect(g!.firstOpenedAt).toBeInstanceOf(Date);
+
+    const vs = (await getViewerStream(s.slug))!;
+    expect((await resolveViewerAccess(vs, {})).ok).toBe(false);
+    expect(await resolveViewerAccess(vs, { invite: cookie })).toEqual({ ok: true, inviteId: opened.inviteId });
+    // A forged cookie for another invite id, or a tampered signature, fails.
+    expect((await resolveViewerAccess(vs, { invite: `${crypto.randomUUID()}.${cookie.split(".")[1]}` })).ok).toBe(false);
+    expect((await resolveViewerAccess(vs, { invite: cookie + "x" })).ok).toBe(false);
+    // The passcode cookie never opens an invite-only stream.
+    expect((await resolveViewerAccess(vs, { pass: "anything" })).ok).toBe(false);
+  });
+
+  it("revoking stops the link and the cookie; restoring brings them back", async () => {
+    const { s, guest, cookie } = await invited("invite");
+    await setGuestRevoked(guest.id, ownerId, true, meta);
+    expect(await openInvite(tokenOf(guest.link))).toBeNull();
+    const vs = (await getViewerStream(s.slug))!;
+    expect((await resolveViewerAccess(vs, { invite: cookie })).ok).toBe(false);
+    await setGuestRevoked(guest.id, ownerId, false, meta);
+    expect((await resolveViewerAccess(vs, { invite: cookie })).ok).toBe(true);
+  });
+
+  it("an invite also opens a passcode-protected stream, and the passcode still works", async () => {
+    const { s, cookie } = await invited("private", { passcode: "sesame-1" });
+    const vs = (await getViewerStream(s.slug))!;
+    expect((await resolveViewerAccess(vs, { invite: cookie })).ok).toBe(true);
+    const { cookie: pass } = await unlockWithPasscode(s.slug, "sesame-1");
+    expect((await resolveViewerAccess(vs, { pass })).ok).toBe(true);
+  });
+
+  it("links to disabled streams stop working", async () => {
+    const { s, guest } = await invited("invite");
+    await t.db.update(streams).set({ disabledAt: new Date() }).where(eq(streams.id, s.id));
+    expect(await openInvite(tokenOf(guest.link))).toBeNull();
+    expect(await openInvite("not-a-real-token-123456")).toBeNull();
+  });
+
+  it("joining through an invite is attributed to the guest", async () => {
+    const { s, cookie } = await invited("invite");
+    await startBroadcast(s.id, ownerId, "browser", meta);
+    await expect(joinAsViewer(s.slug, {}, "x", meta)).rejects.toMatchObject({ code: "locked" });
+    await joinAsViewer(s.slug, { invite: cookie }, "Asha", meta);
+    expect((await listGuests(s.id, ownerId))[0]!.watched).toBe(true);
+  });
+});
+
+describe("we're live notifications", () => {
+  it("emails non-revoked guests with an email, at most once an hour", async () => {
+    const s = await createStream(ownerId, form(), meta);
+    await addGuests(
+      s.id,
+      ownerId,
+      [
+        { name: "A", email: "a@example.com" },
+        { name: "B", email: "b@example.com" },
+        { name: "Link only", email: null },
+      ],
+      { sendEmails: false },
+      meta,
+    );
+    const b = (await listGuests(s.id, ownerId)).find((g) => g.email === "b@example.com")!;
+    await setGuestRevoked(b.id, ownerId, true, meta);
+
+    expect(await notifyGuestsLive(s.id)).toBe(1);
+    expect(sentEmails.map((m) => m.to)).toEqual(["a@example.com"]);
+    expect(sentEmails[0]!.subject).toMatch(/^🔴 Live now: Family wedding$/);
+    expect(await notifyGuestsLive(s.id)).toBe(0);
+
+    await t.db.update(streamInvites).set({ notifiedLiveAt: new Date(Date.now() - 2 * 3_600_000) }).where(eq(streamInvites.streamId, s.id));
+    expect(await notifyGuestsLive(s.id)).toBe(1);
+  });
+});
+
+describe("co-hosts", () => {
+  it("invite, accept with the matching account, then help run the stream but not own it", async () => {
+    const s = await createStream(ownerId, form({ privacy: "unlisted" }), meta);
+    const member = await inviteCohost(s.id, ownerId, " Helper@Example.com ", meta);
+    expect(sentEmails.at(-1)!.text).toContain(`/join/cohost/${member.token}`);
+    await expect(inviteCohost(s.id, ownerId, "helper@example.com", meta)).rejects.toMatchObject({ code: "already_member" });
+    await expect(inviteCohost(s.id, ownerId, "owner@example.com", meta)).rejects.toMatchObject({ code: "self" });
+
+    const helperId = await makeUser("Helper", "helper@example.com");
+    const wrongId = await makeUser("Wrong", "wrong@example.com");
+    await expect(acceptCohostInvite(member.token, { id: wrongId, email: "wrong@example.com" }, meta)).rejects.toMatchObject({
+      code: "wrong_account",
+    });
+    // Before accepting: no access.
+    await expect(startBroadcast(s.id, helperId, "browser", meta)).rejects.toMatchObject({ code: "not_found" });
+
+    expect(await acceptCohostInvite(member.token, { id: helperId, email: "HELPER@example.com" }, meta)).toBe(s.id);
+    expect((await getCohostInvite(member.token))?.accepted).toBe(true);
+    expect((await listCohosts(s.id, ownerId))[0]).toMatchObject({ name: "Helper", email: "helper@example.com" });
+    expect((await listSharedStreams(helperId)).map((x) => x.title)).toEqual(["Family wedding"]);
+
+    // Can: go live (own LiveKit identity), heartbeat, OBS, guest list.
+    const conn = await startBroadcast(s.id, helperId, "browser", meta);
+    expect(lk.tokens.at(-1)!.identity).toMatch(/^host_/);
+    expect(lk.tokens.at(-1)!.name).toBe("Helper");
+    await startBroadcast(s.id, ownerId, "browser", meta);
+    expect(lk.tokens.at(-1)!.identity).not.toBe(lk.tokens.at(-2)!.identity);
+    expect((await heartbeat(s.id, helperId, meta)).live).toBe(true);
+    await getOrCreateObsSettings(s.id, helperId);
+    await addGuests(s.id, helperId, [{ name: "Via co-host", email: null }], { sendEmails: false }, meta);
+    expect(conn.sessionId).toBeTruthy();
+
+    // Can't: edit, delete, manage co-hosts.
+    await expect(updateStream(s.id, helperId, form({ title: "Hijacked" }), meta)).rejects.toMatchObject({ code: "not_found" });
+    await expect(deleteStream(s.id, helperId, meta)).rejects.toMatchObject({ code: "not_found" });
+    await expect(inviteCohost(s.id, helperId, "x@example.com", meta)).rejects.toMatchObject({ code: "not_found" });
+    await expect(listCohosts(s.id, helperId)).rejects.toMatchObject({ code: "not_found" });
+  });
+
+  it("uses the owner's plan limits and verification of whoever goes live", async () => {
+    const s = await createStream(ownerId, form({ privacy: "unlisted" }), meta);
+    const m = await inviteCohost(s.id, ownerId, "helper@example.com", meta);
+    const helperId = await makeUser("Helper", "helper@example.com", false);
+    await acceptCohostInvite(m.token, { id: helperId, email: "helper@example.com" }, meta);
+    await expect(startBroadcast(s.id, helperId, "browser", meta)).rejects.toMatchObject({ code: "email_unverified" });
+    await t.db.update(users).set({ emailVerifiedAt: new Date() }).where(eq(users.id, helperId));
+
+    const monthStart = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1, 0, 0, 1));
+    await t.db.insert(streamSessions).values({
+      streamId: s.id,
+      livekitRoom: "old",
+      startedAt: monthStart,
+      endedAt: new Date(monthStart.getTime() + PLANS.free.monthlyStreamHours * 3_600_000),
+    });
+    await expect(startBroadcast(s.id, helperId, "browser", meta)).rejects.toMatchObject({ code: "quota_exceeded" });
+  });
+
+  it("owner removes, or the co-host leaves; access ends", async () => {
+    const s = await createStream(ownerId, form({ privacy: "unlisted" }), meta);
+    const m = await inviteCohost(s.id, ownerId, "helper@example.com", meta);
+    const helperId = await makeUser("Helper", "helper@example.com");
+    await acceptCohostInvite(m.token, { id: helperId, email: "helper@example.com" }, meta);
+    const stranger = await makeUser("S", "s@example.com");
+    await expect(removeCohost(m.id, stranger, meta)).rejects.toMatchObject({ code: "not_found" });
+    await removeCohost(m.id, helperId, meta); // leave
+    await expect(heartbeat(s.id, helperId, meta)).rejects.toMatchObject({ code: "not_found" });
+    expect(await listSharedStreams(helperId)).toEqual([]);
+  });
+
+  it("caps co-hosts per stream by plan", async () => {
+    const s = await createStream(ownerId, form({ privacy: "unlisted" }), meta);
+    for (let i = 0; i < PLANS.free.maxCohostsPerStream; i++) await inviteCohost(s.id, ownerId, `h${i}@example.com`, meta);
+    await expect(inviteCohost(s.id, ownerId, "one-more@example.com", meta)).rejects.toMatchObject({ code: "limit_reached" });
+  });
+});
+
+describe("join InstantLive", () => {
+  it("gives each user a stable referral link and credits sign-ups", async () => {
+    const code = await getOrCreateReferralCode(ownerId);
+    expect(code).toMatch(/^[a-z0-9]{8}$/);
+    expect(await getOrCreateReferralCode(ownerId)).toBe(code);
+
+    const newId = await makeUser("Newbie", "newbie@example.com");
+    await recordSignupReferral(newId, "newbie@example.com", code);
+    const summary = await getReferralSummary(ownerId);
+    expect(summary.link).toMatch(new RegExp(`/register\\?ref=${code}$`));
+    expect(summary.joined.map((j) => j.name)).toEqual(["Newbie"]);
+  });
+
+  it("emails invitations, skips existing members, and credits the inviter on sign-up", async () => {
+    await makeUser("Existing", "existing@example.com");
+    const res = await sendAccountInvites(ownerId, ["friend@example.com", "existing@example.com", "bad", "FRIEND@example.com"], meta);
+    expect(res).toMatchObject({ sent: 1, failed: [], alreadyMembers: ["existing@example.com"] });
+    expect(sentEmails.at(-1)!.text).toMatch(/\/register\?ref=[a-z0-9]{8}/);
+    expect((await getReferralSummary(ownerId)).pending.map((p) => p.email)).toEqual(["friend@example.com"]);
+
+    const friendId = await makeUser("Friend", "friend@example.com");
+    await recordSignupReferral(friendId, "friend@example.com", null);
+    const [friend] = await t.db.select().from(users).where(eq(users.id, friendId));
+    expect(friend!.invitedById).toBe(ownerId);
+    expect((await getReferralSummary(ownerId)).pending).toEqual([]);
+  });
+
+  it("invite-only sign-up allows referral links and invited addresses only", async () => {
+    vi.stubEnv("SIGNUP_INVITE_ONLY", "true");
+    const code = await getOrCreateReferralCode(ownerId);
+    expect(await canSignUp("random@example.com", null)).toBe(false);
+    expect(await canSignUp("random@example.com", "nope1234")).toBe(false);
+    expect(await canSignUp("random@example.com", code)).toBe(true);
+    await sendAccountInvites(ownerId, ["invited@example.com"], meta);
+    expect(await canSignUp("Invited@Example.com", null)).toBe(true);
+    const s = await createStream(ownerId, form(), meta);
+    await inviteCohost(s.id, ownerId, "cohost@example.com", meta);
+    expect(await canSignUp("cohost@example.com", null)).toBe(true);
+    vi.stubEnv("SIGNUP_INVITE_ONLY", "");
+    expect(await canSignUp("random@example.com", null)).toBe(true);
+  });
+});

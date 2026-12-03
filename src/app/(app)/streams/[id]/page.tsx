@@ -12,9 +12,22 @@ import { StreamForm } from "@/components/streams/stream-form";
 import { ThumbnailEditor } from "@/components/streams/thumbnail-editor";
 import { formatCount, formatDuration, formatRelative } from "@/lib/format";
 import { requireUser } from "@/server/auth/session";
-import { StreamError, getStreamForHost } from "@/server/streams/service";
+import { StreamError } from "@/server/streams/service";
+import { getStreamAccess } from "@/server/streams/access";
+import { listCohosts, listGuests } from "@/server/invites/service";
+import { getDb } from "@/server/db";
+import { streamMembers, users } from "@/server/db/schema";
+import { and, eq } from "drizzle-orm";
+import { PLANS } from "@/lib/plans";
+import { formatWhen } from "@/lib/calendar";
+import { GuestManager } from "@/components/invites/guest-manager";
+import { CohostManager } from "@/components/invites/cohost-manager";
+import { LeaveStreamButton } from "@/components/invites/leave-stream-button";
 import { qrSvg, watchUrl } from "@/server/streams/share";
 import { getStreamStats } from "@/server/streams/queries";
+import { listRecordings } from "@/server/streams/recording-service";
+import { isRecordingConfigured } from "@/server/recordings";
+import { RecordingsList } from "@/components/streams/recordings-list";
 import { updateStreamAction } from "../actions";
 
 export const metadata: Metadata = { title: "Stream" };
@@ -22,13 +35,28 @@ export const metadata: Metadata = { title: "Stream" };
 export default async function StreamDetailsPage({ params, searchParams }: PageProps<"/streams/[id]">) {
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   const user = await requireUser(`/streams/${id}`);
-  const stream = await getStreamForHost(id, user.id).catch((err) => {
+  const { stream, role } = await getStreamAccess(id, user.id).catch((err) => {
     if (err instanceof StreamError) notFound();
     throw err;
   });
+  const isOwner = role === "owner";
 
   const url = watchUrl(stream.slug);
-  const [svg, stats] = await Promise.all([qrSvg(url), getStreamStats(stream.id)]);
+  const [svg, stats, recordings, guests, cohosts, owner, membership] = await Promise.all([
+    qrSvg(url),
+    getStreamStats(stream.id),
+    isRecordingConfigured() ? listRecordings(stream.id) : Promise.resolve([]),
+    listGuests(stream.id, user.id),
+    isOwner ? listCohosts(stream.id, user.id) : Promise.resolve([]),
+    getDb().select({ name: users.name, plan: users.plan }).from(users).where(eq(users.id, stream.hostId)).then((r) => r[0]),
+    isOwner
+      ? Promise.resolve(undefined)
+      : getDb()
+          .select({ id: streamMembers.id })
+          .from(streamMembers)
+          .where(and(eq(streamMembers.streamId, stream.id), eq(streamMembers.userId, user.id)))
+          .then((r) => r[0]),
+  ]);
   const now = new Date();
 
   return (
@@ -47,6 +75,20 @@ export default async function StreamDetailsPage({ params, searchParams }: PagePr
           </AlertDescription>
         </Alert>
       )}
+      {sp.joined === "1" && (
+        <Alert variant="success">
+          <CircleCheck />
+          <AlertDescription>You&apos;re now a co-host of this stream.</AlertDescription>
+        </Alert>
+      )}
+      {!isOwner && (
+        <Alert>
+          <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
+            <span>You&apos;re a co-host. {owner?.name ?? "The owner"} owns this stream and controls its settings.</span>
+            {membership && <LeaveStreamButton memberId={membership.id} />}
+          </AlertDescription>
+        </Alert>
+      )}
       {stream.disabledAt && (
         <Alert variant="destructive">
           <AlertDescription>
@@ -62,7 +104,11 @@ export default async function StreamDetailsPage({ params, searchParams }: PagePr
             <StatusBadge status={stream.status} disabled={stream.disabledAt != null} />
             <PrivacyBadge privacy={stream.privacy} />
             <span>
-              {stream.lastLiveAt ? `Last live ${formatRelative(stream.lastLiveAt, now)}` : `Created ${formatRelative(stream.createdAt, now)}`}
+              {stream.scheduledAt && stream.scheduledAt > now && stream.status !== "live"
+                ? `Scheduled for ${formatWhen(stream.scheduledAt, stream.scheduledTz)}`
+                : stream.lastLiveAt
+                  ? `Last live ${formatRelative(stream.lastLiveAt, now)}`
+                  : `Created ${formatRelative(stream.createdAt, now)}`}
             </span>
           </div>
         </div>
@@ -79,9 +125,11 @@ export default async function StreamDetailsPage({ params, searchParams }: PagePr
             <CardHeader>
               <CardTitle>Share with viewers</CardTitle>
               <CardDescription>
-                {stream.privacy === "private"
-                  ? "Viewers need this link and the passcode. No account or app needed."
-                  : "Anyone with this link can watch. No account or app needed."}
+                {stream.privacy === "invite"
+                  ? "Invite only: this link shows guests a locked page. Send each guest their personal link from the Guests list below."
+                  : stream.privacy === "private"
+                    ? "Viewers need this link and the passcode, or a personal invite link. No account or app needed."
+                    : "Anyone with this link can watch. No account or app needed."}
               </CardDescription>
             </CardHeader>
             <CardContent className="grid gap-5">
@@ -114,6 +162,50 @@ export default async function StreamDetailsPage({ params, searchParams }: PagePr
             </CardContent>
           </Card>
 
+          <Card id="guests">
+            <CardHeader>
+              <CardTitle>Guests</CardTitle>
+              <CardDescription>
+                Invite people with a personal link. They&apos;ll get a &ldquo;we&apos;re live&rdquo; email when the broadcast starts.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <GuestManager
+                streamId={stream.id}
+                inviteOnly={stream.privacy === "invite"}
+                guests={guests.map((g) => ({
+                  id: g.id,
+                  name: g.name,
+                  email: g.email,
+                  link: g.link,
+                  emailedAt: g.emailedAt?.toISOString() ?? null,
+                  emailError: g.emailError,
+                  firstOpenedAt: g.firstOpenedAt?.toISOString() ?? null,
+                  openCount: g.openCount,
+                  revokedAt: g.revokedAt?.toISOString() ?? null,
+                  watched: g.watched,
+                }))}
+              />
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Recordings</CardTitle>
+              <CardDescription>The latest replay plays automatically on the viewer link after a broadcast ends.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <RecordingsList
+                streamId={stream.id}
+                rows={recordings}
+                configured={isRecordingConfigured()}
+                recordingEnabled={stream.recordingEnabled}
+                canDelete={isOwner}
+              />
+            </CardContent>
+          </Card>
+
+          {isOwner && (
           <Card>
             <CardHeader>
               <CardTitle>Details</CardTitle>
@@ -130,22 +222,48 @@ export default async function StreamDetailsPage({ params, searchParams }: PagePr
                   chatEnabled: stream.chatEnabled,
                   recordingEnabled: stream.recordingEnabled,
                   hasPasscode: stream.passcodeHash != null,
+                  scheduledAt: stream.scheduledAt?.toISOString() ?? null,
+                  scheduledDurationMin: stream.scheduledDurationMin,
                 }}
               />
             </CardContent>
           </Card>
+          )}
         </div>
 
         <div className="grid content-start gap-6">
-          <Card>
-            <CardHeader>
-              <CardTitle>Thumbnail</CardTitle>
-              <CardDescription>Shown on the viewer page before you go live.</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <ThumbnailEditor streamId={stream.id} title={stream.title} url={stream.thumbnailUrl} />
-            </CardContent>
-          </Card>
+          {isOwner && (
+            <Card>
+              <CardHeader>
+                <CardTitle>Thumbnail</CardTitle>
+                <CardDescription>Shown on the viewer page before you go live.</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <ThumbnailEditor streamId={stream.id} title={stream.title} url={stream.thumbnailUrl} />
+              </CardContent>
+            </Card>
+          )}
+          {isOwner && (
+            <Card id="cohosts">
+              <CardHeader>
+                <CardTitle>Co-hosts</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <CohostManager
+                  streamId={stream.id}
+                  max={PLANS[owner?.plan ?? "free"].maxCohostsPerStream}
+                  cohosts={cohosts.map((c) => ({
+                    id: c.id,
+                    email: c.email,
+                    name: c.name,
+                    accepted: c.acceptedAt != null,
+                    emailError: c.emailError,
+                    link: c.link,
+                  }))}
+                />
+              </CardContent>
+            </Card>
+          )}
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
@@ -177,14 +295,16 @@ export default async function StreamDetailsPage({ params, searchParams }: PagePr
         </div>
       </div>
 
-      <Card className="border-destructive/40">
-        <CardHeader>
-          <CardTitle>Danger zone</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <DangerZone streamId={stream.id} isLive={stream.status === "live"} />
-        </CardContent>
-      </Card>
+      {isOwner && (
+        <Card className="border-destructive/40">
+          <CardHeader>
+            <CardTitle>Danger zone</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <DangerZone streamId={stream.id} isLive={stream.status === "live"} />
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }
