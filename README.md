@@ -2,7 +2,7 @@
 
 Go live from the browser, share a link, and viewers watch instantly: no account, no app, no sign-up.
 
-**Status:** Phase 1 in progress. Done: project setup, database schema, authentication, host dashboard (dashboard, My Streams, settings), stream creation (privacy, passcodes, thumbnails, share link, QR codes), live streaming (browser studio, OBS/RTMP, viewer player, chat), recording & replay, admin.
+**Status:** Phase 1 in progress. Done: project setup, database schema, authentication, host dashboard (dashboard, My Streams, settings), stream creation (privacy, passcodes, thumbnails, share link, QR codes), live streaming (browser studio, OBS/RTMP, viewer player, chat), recording & replay, admin, invites (guest lists, co-hosts, referrals, scheduling).
 
 ## Stack
 
@@ -123,6 +123,16 @@ Every broadcast of a stream with **Record the stream** on is recorded by LiveKit
 4. Optional, for instant "replay ready": LiveKit → Settings → **Webhooks** → add `https://<your-site>/api/livekit/webhook`. Without it, the app checks the recording status whenever the stream page or viewer link is opened.
 
 AWS S3 works too: leave `RECORDING_S3_ENDPOINT` empty and set `RECORDING_S3_REGION` (e.g. `us-east-1`).
+
+## Invites & scheduling
+
+- **Guest list** (stream page → Guests): paste names and/or emails, one per line. Each guest gets a personal link `/i/<token>` that opens the stream in one tap (no passcode). Emailed invites include an `.ics` calendar file when the stream is scheduled. The list shows emailed / opened / watched, and you can copy, resend, revoke, restore or remove each link. Guests with an email get a "🔴 Live now" email when a broadcast starts (at most once an hour).
+- **Invite only** privacy: the public link shows a locked page; only personal invite links work. Private (passcode) streams also accept invite links.
+- **Co-hosts** (stream page → Co-hosts, owner only): invite by email; they accept at `/join/cohost/<token>` with an account using that address. Co-hosts can open the studio, go live/end, use OBS, manage guests and watch/download recordings. They can't edit, delete, or manage co-hosts. Limits and streaming hours come from the owner's plan.
+- **Invite friends** (Settings): a personal sign-up link `/register?ref=<code>` and email invitations; sign-ups are credited to the inviter. Set `SIGNUP_INVITE_ONLY=true` to allow sign-up only via a referral link or an invited email address (private beta).
+- **Scheduling**: set a start time and length on a stream. Viewers see a countdown in their own time zone with Add to Google Calendar / `.ics`.
+
+Free plan: 100 guests and 2 co-hosts per stream. Until a sending domain is verified in Resend, invite emails only reach your own address. The guest list flags failed emails so you can copy the link instead.
 
 ## Admin
 

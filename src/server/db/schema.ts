@@ -28,7 +28,8 @@ const timestamps = {
 export const userRole = pgEnum("user_role", ["host", "admin"]);
 export const userPlan = pgEnum("user_plan", ["free", "pro"]);
 export const emailTokenType = pgEnum("email_token_type", ["verify_email", "reset_password"]);
-export const streamPrivacy = pgEnum("stream_privacy", ["public", "unlisted", "private"]);
+export const streamPrivacy = pgEnum("stream_privacy", ["public", "unlisted", "private", "invite"]);
+export const memberRole = pgEnum("member_role", ["cohost"]);
 export const streamStatus = pgEnum("stream_status", ["idle", "live", "ended"]);
 export const recordingStatus = pgEnum("recording_status", [
   "none",
@@ -65,9 +66,15 @@ export const users = pgTable(
     disabledAt: timestamp("disabled_at", { withTimezone: true }),
     disabledReason: text("disabled_reason"),
     lastLoginAt: timestamp("last_login_at", { withTimezone: true }),
+    /** Personal sign-up link code (created on first use). */
+    referralCode: varchar("referral_code", { length: 16 }),
+    invitedById: uuid("invited_by_id"),
     ...timestamps,
   },
-  (t) => [uniqueIndex("users_email_lower_idx").on(sql`lower(${t.email})`)],
+  (t) => [
+    uniqueIndex("users_email_lower_idx").on(sql`lower(${t.email})`),
+    uniqueIndex("users_referral_code_idx").on(t.referralCode),
+  ],
 );
 
 /**
@@ -148,6 +155,11 @@ export const streams = pgTable(
     disabledAt: timestamp("disabled_at", { withTimezone: true }),
     disabledReason: text("disabled_reason"),
     lastLiveAt: timestamp("last_live_at", { withTimezone: true }),
+    /** Optional planned start, shown as a countdown and in calendar invites. */
+    scheduledAt: timestamp("scheduled_at", { withTimezone: true }),
+    scheduledDurationMin: integer("scheduled_duration_min"),
+    /** IANA time zone the host scheduled in, used to word emails ("7:00 PM IST"). */
+    scheduledTz: varchar("scheduled_tz", { length: 64 }),
     ...timestamps,
   },
   (t) => [
@@ -205,8 +217,80 @@ export const viewerStats = pgTable(
     leftAt: timestamp("left_at", { withTimezone: true }),
     deviceType: deviceType("device_type").notNull().default("other"),
     country: varchar("country", { length: 2 }),
+    /** Set when the viewer came in through a personal invite link. */
+    inviteId: uuid("invite_id"),
   },
   (t) => [index("viewer_stats_session_idx").on(t.sessionId, t.joinedAt)],
+);
+
+// ---------- Invites ----------
+
+/** A guest on a stream's guest list, with their own personal watch link (/i/{token}). */
+export const streamInvites = pgTable(
+  "stream_invites",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    streamId: uuid("stream_id")
+      .notNull()
+      .references(() => streams.id, { onDelete: "cascade" }),
+    /** Opaque link token. Shown to the host so they can re-share the link. */
+    token: varchar("token", { length: 48 }).notNull(),
+    name: varchar("name", { length: 100 }),
+    email: varchar("email", { length: 320 }),
+    emailedAt: timestamp("emailed_at", { withTimezone: true }),
+    emailError: text("email_error"),
+    notifiedLiveAt: timestamp("notified_live_at", { withTimezone: true }),
+    firstOpenedAt: timestamp("first_opened_at", { withTimezone: true }),
+    lastOpenedAt: timestamp("last_opened_at", { withTimezone: true }),
+    openCount: integer("open_count").notNull().default(0),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("stream_invites_token_idx").on(t.token),
+    index("stream_invites_stream_idx").on(t.streamId, t.createdAt),
+    uniqueIndex("stream_invites_stream_email_idx").on(t.streamId, sql`lower(${t.email})`),
+  ],
+);
+
+/** People who help run a stream. Pending until the invitee accepts with a matching account. */
+export const streamMembers = pgTable(
+  "stream_members",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    streamId: uuid("stream_id")
+      .notNull()
+      .references(() => streams.id, { onDelete: "cascade" }),
+    email: varchar("email", { length: 320 }).notNull(),
+    userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
+    role: memberRole("role").notNull().default("cohost"),
+    token: varchar("token", { length: 48 }).notNull(),
+    invitedById: uuid("invited_by_id").references(() => users.id, { onDelete: "set null" }),
+    acceptedAt: timestamp("accepted_at", { withTimezone: true }),
+    emailError: text("email_error"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("stream_members_token_idx").on(t.token),
+    uniqueIndex("stream_members_stream_email_idx").on(t.streamId, sql`lower(${t.email})`),
+    index("stream_members_user_idx").on(t.userId),
+  ],
+);
+
+/** "Join InstantLive" invitations sent by email from Settings. */
+export const accountInvites = pgTable(
+  "account_invites",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    inviterId: uuid("inviter_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    email: varchar("email", { length: 320 }).notNull(),
+    acceptedUserId: uuid("accepted_user_id").references(() => users.id, { onDelete: "set null" }),
+    emailError: text("email_error"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("account_invites_inviter_email_idx").on(t.inviterId, sql`lower(${t.email})`)],
 );
 
 // ---------- Moderation & audit ----------
@@ -276,5 +360,7 @@ export const reportsRelations = relations(reports, ({ one }) => ({
 }));
 
 export type User = typeof users.$inferSelect;
+export type StreamInvite = typeof streamInvites.$inferSelect;
+export type StreamMember = typeof streamMembers.$inferSelect;
 export type Stream = typeof streams.$inferSelect;
 export type StreamSession = typeof streamSessions.$inferSelect;

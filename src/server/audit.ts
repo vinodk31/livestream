@@ -33,7 +33,14 @@ export type AuditAction =
   | "admin.stream_enabled"
   | "admin.report_dismissed"
   | "admin.report_actioned"
-  | "report.created";
+  | "report.created"
+  | "invite.guests_added"
+  | "invite.guest_revoked"
+  | "invite.guest_restored"
+  | "invite.cohost_invited"
+  | "invite.cohost_accepted"
+  | "invite.cohost_removed"
+  | "invite.account_invites_sent";
 
 export async function audit(entry: {
   action: AuditAction;

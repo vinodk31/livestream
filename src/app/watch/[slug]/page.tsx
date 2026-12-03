@@ -2,17 +2,22 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { Logo } from "@/components/logo";
-import { PasscodeGate } from "@/components/live/passcode-gate";
+import { InviteOnlyGate, PasscodeGate } from "@/components/live/passcode-gate";
+import { googleCalendarUrl } from "@/lib/calendar";
+import { getDb } from "@/server/db";
+import { streamInvites } from "@/server/db/schema";
+import { eq } from "drizzle-orm";
+import { watchUrl } from "@/server/streams/share";
 import { ReportButton } from "@/components/live/report-button";
 import { PlayerLoader } from "@/components/live/loaders";
-import { accessCookieName, hasViewerAccess, getViewerStream } from "@/server/streams/broadcast";
+import { accessCookieName, getViewerStream, inviteCookieName, resolveViewerAccess } from "@/server/streams/broadcast";
 import { getPublicStream } from "@/server/streams/public";
 import { getLatestReplay } from "@/server/streams/recording-service";
 
 export async function generateMetadata({ params }: PageProps<"/watch/[slug]">): Promise<Metadata> {
   const stream = await getPublicStream((await params).slug);
   if (!stream) return { title: "Stream not found", robots: { index: false } };
-  const isPrivate = stream.privacy === "private";
+  const isPrivate = stream.privacy === "private" || stream.privacy === "invite";
   return {
     title: isPrivate ? "Private stream" : stream.title,
     description: isPrivate ? undefined : (stream.description ?? `A live stream by ${stream.hostName}`),
@@ -26,8 +31,28 @@ export default async function WatchPage({ params }: PageProps<"/watch/[slug]">) 
   const [stream, access] = await Promise.all([getPublicStream(slug), getViewerStream(slug)]);
   if (!stream || !access) notFound();
   const jar = await cookies();
-  const unlocked = hasViewerAccess(access, jar.get(accessCookieName(access.id))?.value);
+  const { ok: unlocked, inviteId } = await resolveViewerAccess(access, {
+    pass: jar.get(accessCookieName(access.id))?.value,
+    invite: jar.get(inviteCookieName(access.id))?.value,
+  });
   const replay = unlocked && stream.status === "ended" ? await getLatestReplay(stream.id).catch(() => null) : null;
+  const guestName = inviteId
+    ? ((await getDb().select({ name: streamInvites.name }).from(streamInvites).where(eq(streamInvites.id, inviteId)))[0]?.name ?? null)
+    : null;
+  const schedule =
+    unlocked && stream.scheduledAt
+      ? {
+          startsAt: stream.scheduledAt.toISOString(),
+          icsUrl: `/api/public/watch/${slug}/calendar`,
+          googleUrl: googleCalendarUrl({
+            title: stream.title,
+            description: stream.description ?? "",
+            url: watchUrl(slug),
+            start: stream.scheduledAt,
+            durationMin: stream.scheduledDurationMin ?? 60,
+          }),
+        }
+      : null;
 
   return (
     <div className="flex min-h-svh flex-col bg-neutral-950 text-white">
@@ -45,6 +70,8 @@ export default async function WatchPage({ params }: PageProps<"/watch/[slug]">) 
               thumbnailUrl={stream.thumbnailUrl}
               chatEnabled={stream.chatEnabled}
               replay={replay ? { url: replay.url, recordedAt: replay.recordedAt.toISOString() } : null}
+              guestName={guestName}
+              schedule={schedule}
             />
             {stream.description && (
               <p className="mt-4 max-w-3xl text-sm whitespace-pre-line text-white/80">{stream.description}</p>
@@ -55,7 +82,7 @@ export default async function WatchPage({ params }: PageProps<"/watch/[slug]">) 
           </>
         ) : (
           <div className="mx-auto max-w-4xl">
-            <PasscodeGate slug={slug} />
+            {stream.privacy === "invite" ? <InviteOnlyGate /> : <PasscodeGate slug={slug} />}
           </div>
         )}
       </main>

@@ -6,6 +6,7 @@ import { Eye, Loader2, Maximize, Radio, Volume2, VolumeX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { ChatPanel } from "./chat-panel";
+import { Countdown } from "./countdown";
 
 type Status = "idle" | "live" | "ended" | "locked";
 type Phase = "waiting" | "joining" | "watching" | "reconnecting" | "ended" | "full" | "error";
@@ -19,6 +20,9 @@ export type PlayerProps = {
   chatEnabled: boolean;
   /** Latest recording, shown when the stream has ended. */
   replay?: { url: string; recordedAt: string } | null;
+  /** Name from the guest's personal invite, used as their chat name. */
+  guestName?: string | null;
+  schedule?: { startsAt: string; icsUrl: string; googleUrl: string } | null;
 };
 
 const NAME_KEY = "il_viewer_name";
@@ -35,7 +39,7 @@ function viewerName(): string {
   }
 }
 
-export function Player({ slug, initialStatus, title, hostName, thumbnailUrl, chatEnabled, replay }: PlayerProps) {
+export function Player({ slug, initialStatus, title, hostName, thumbnailUrl, chatEnabled, replay, guestName, schedule }: PlayerProps) {
   const [status, setStatus] = useState<Status>(initialStatus);
   const [phase, setPhase] = useState<Phase>(initialStatus === "ended" ? "ended" : "waiting");
   const [room, setRoom] = useState<Room | null>(null);
@@ -44,7 +48,7 @@ export function Player({ slug, initialStatus, title, hostName, thumbnailUrl, cha
   const [viewers, setViewers] = useState(0);
   const [canChat, setCanChat] = useState(false);
   // Rendered client-only (see loaders.tsx), so reading localStorage here is safe.
-  const [name] = useState(viewerName);
+  const [name] = useState(() => guestName?.trim() || viewerName());
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const videoEl = useRef<HTMLVideoElement>(null);
@@ -120,7 +124,7 @@ export function Player({ slug, initialStatus, title, hostName, thumbnailUrl, cha
         const res = await fetch(`/api/public/watch/${slug}/join`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ name: viewerName() }),
+          body: JSON.stringify({ name }),
         });
         const body = (await res.json().catch(() => ({}))) as {
           wsUrl?: string;
@@ -203,7 +207,7 @@ export function Player({ slug, initialStatus, title, hostName, thumbnailUrl, cha
         joiningRef.current = false;
       }
     })();
-  }, [status, phase, slug, pickVideo, countViewers]);
+  }, [status, phase, slug, name, pickVideo, countViewers]);
 
   // ----- Attach video -----
   useEffect(() => {
@@ -296,7 +300,11 @@ export function Player({ slug, initialStatus, title, hostName, thumbnailUrl, cha
       <div className="grid content-start gap-4">
         <div
           ref={stageRef}
-          className="group relative flex aspect-video items-center justify-center overflow-hidden rounded-xl bg-neutral-900"
+          className={cn(
+            "group relative flex items-center justify-center overflow-hidden rounded-xl bg-neutral-900",
+            // Waiting screens (countdown, messages) may need more height than 16:9 on phones.
+            watching && videoTrack ? "aspect-video" : "min-h-56 py-10 sm:aspect-video sm:py-0",
+          )}
         >
           {thumbnailUrl && !watching && (
             // eslint-disable-next-line @next/next/no-img-element -- user-uploaded thumbnail
@@ -344,8 +352,31 @@ export function Player({ slug, initialStatus, title, hostName, thumbnailUrl, cha
                 </>
               ) : (
                 <>
-                  <Radio className="size-8" aria-hidden />
-                  <p className="text-lg font-medium">This stream hasn&apos;t started yet</p>
+                  {guestName && <p className="text-sm text-white/80">Welcome, {guestName}!</p>}
+                  {schedule ? (
+                    <>
+                      <p className="text-lg font-medium">Starts</p>
+                      <Countdown startsAt={schedule.startsAt} />
+                      <div className="flex flex-wrap justify-center gap-2 pt-1">
+                        <a
+                          href={schedule.googleUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="rounded-md bg-white/10 px-3 py-1.5 text-xs font-medium hover:bg-white/20"
+                        >
+                          Add to Google Calendar
+                        </a>
+                        <a href={schedule.icsUrl} className="rounded-md bg-white/10 px-3 py-1.5 text-xs font-medium hover:bg-white/20">
+                          Apple / Outlook (.ics)
+                        </a>
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <Radio className="size-8" aria-hidden />
+                      <p className="text-lg font-medium">This stream hasn&apos;t started yet</p>
+                    </>
+                  )}
                   <p className="text-sm text-white/70">Keep this page open. It will start when the host goes live.</p>
                 </>
               )}

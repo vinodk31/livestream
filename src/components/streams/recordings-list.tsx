@@ -27,11 +27,13 @@ export function RecordingsList({
   rows,
   configured,
   recordingEnabled,
+  canDelete = true,
 }: {
   streamId: string;
   rows: RecordingRow[];
   configured: boolean;
   recordingEnabled: boolean;
+  canDelete?: boolean;
 }) {
   if (!configured) {
     return (
@@ -87,7 +89,7 @@ export function RecordingsList({
                     <Download aria-hidden /> Download
                   </a>
                 </Button>
-                <DeleteRecordingButton streamId={streamId} sessionId={r.id} />
+                {canDelete && <DeleteRecordingButton streamId={streamId} sessionId={r.id} />}
               </div>
             )}
           </li>

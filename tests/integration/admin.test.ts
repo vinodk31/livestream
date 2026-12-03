@@ -117,11 +117,11 @@ describe("streams", () => {
 
     await setStreamDisabled(adminId, live.id, true, "Copyright", meta);
     expect((await listAllStreams({ filter: "disabled" })).rows[0]).toMatchObject({ title: "Sunday Service", disabledReason: "Copyright" });
-    expect(await getViewerState(live.slug, undefined, meta)).toBeNull();
+    expect(await getViewerState(live.slug, {}, meta)).toBeNull();
     await expect(startBroadcast(live.id, hostId, "browser", meta)).rejects.toMatchObject({ code: "disabled" });
 
     await setStreamDisabled(adminId, live.id, false, null, meta);
-    expect((await getViewerState(live.slug, undefined, meta))?.status).toBe("ended");
+    expect((await getViewerState(live.slug, {}, meta))?.status).toBe("ended");
   });
 });
 

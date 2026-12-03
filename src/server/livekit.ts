@@ -189,7 +189,8 @@ export function __setLiveKitForTesting(gateway: LiveKitGateway | null | undefine
 
 /** One stable room per stream. */
 export const roomForStream = (streamId: string) => `stream_${streamId}`;
-export const HOST_IDENTITY = "host";
+/** Each host (owner or co-host) gets their own identity so two hosts don't kick each other out. */
+export const hostIdentity = (userId: string) => `host_${userId.replace(/-/g, "").slice(0, 12)}`;
 export const HOST_OBS_IDENTITY = "host_obs";
 export const VIEWER_PREFIX = "v_";
 export const isViewerIdentity = (identity: string) => identity.startsWith(VIEWER_PREFIX);

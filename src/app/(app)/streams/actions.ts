@@ -12,6 +12,16 @@ import { getRequestMeta } from "@/server/request";
 import { MAX_IMAGE_BYTES, StorageError } from "@/server/storage";
 import { deleteRecording } from "@/server/streams/recording-service";
 import {
+  InviteError,
+  addGuests,
+  inviteCohost,
+  parseGuestList,
+  removeCohost,
+  removeGuest,
+  resendGuestInvite,
+  setGuestRevoked,
+} from "@/server/invites/service";
+import {
   StreamError,
   createStream,
   deleteStream,
@@ -35,6 +45,10 @@ function formValues(formData: FormData): Record<string, string> {
     privacy: str(formData, "privacy"),
     chatEnabled: str(formData, "chatEnabled"),
     recordingEnabled: str(formData, "recordingEnabled"),
+    scheduledAt: str(formData, "scheduledAt"),
+    scheduledLocal: str(formData, "scheduledLocal"),
+    scheduledDurationMin: str(formData, "scheduledDurationMin"),
+    scheduledTz: str(formData, "scheduledTz"),
   };
 }
 
@@ -181,4 +195,95 @@ export async function deleteRecordingAction(streamId: string, sessionId: string)
   }
   revalidatePath(`/streams/${streamId}`);
   return { status: "success", message: "Recording deleted." };
+}
+
+// ---------- Invites ----------
+
+function inviteError(err: unknown): FormState {
+  if (err instanceof InviteError) {
+    const messages: Record<InviteError["code"], string> = {
+      not_found: "This stream no longer exists.",
+      limit_reached: "That's more than your plan allows for this stream.",
+      self: "You already own this stream.",
+      wrong_account: "That invitation is for a different email address.",
+      already_member: "That person has already been invited.",
+      invite_only_signup: "Sign-up is invite-only.",
+      no_valid_entries: "Add at least one valid name or email.",
+    };
+    return { status: "error", message: messages[err.code] };
+  }
+  console.error("[invites]", err);
+  return { status: "error", message: "Something went wrong. Please try again." };
+}
+
+export async function addGuestsAction(streamId: string, _prev: FormState, formData: FormData): Promise<FormState> {
+  const user = await getCurrentUser();
+  if (!user) return SIGNED_OUT;
+  if (!(await rateLimit("streamWrite", user.id)).success) return TOO_MANY;
+  const text = str(formData, "guests").slice(0, 20_000);
+  const { entries, invalid } = parseGuestList(text);
+  if (entries.length === 0) {
+    return { status: "error", message: invalid.length ? `Couldn't read: ${invalid.slice(0, 3).join(", ")}` : "Add at least one guest.", values: { guests: text } };
+  }
+  try {
+    const { added, skipped } = await addGuests(streamId, user.id, entries, { sendEmails: str(formData, "sendEmails") === "on" }, await getRequestMeta());
+    revalidatePath(`/streams/${streamId}`);
+    const parts = [`Added ${added} ${added === 1 ? "guest" : "guests"}.`];
+    if (skipped) parts.push(`${skipped} already on the list.`);
+    if (invalid.length) parts.push(`Skipped ${invalid.length} invalid ${invalid.length === 1 ? "line" : "lines"}: ${invalid.slice(0, 3).join(", ")}`);
+    return { status: "success", message: parts.join(" ") };
+  } catch (err) {
+    return { ...inviteError(err), values: { guests: text } };
+  }
+}
+
+async function guestOp(streamId: string, fn: (userId: string) => Promise<unknown>, ok: string): Promise<FormState> {
+  const user = await getCurrentUser();
+  if (!user) return SIGNED_OUT;
+  try {
+    await fn(user.id);
+  } catch (err) {
+    return inviteError(err);
+  }
+  revalidatePath(`/streams/${streamId}`);
+  return { status: "success", message: ok };
+}
+
+export async function resendGuestAction(streamId: string, inviteId: string) {
+  return guestOp(streamId, (uid) => resendGuestInvite(inviteId, uid), "Invite sent again.");
+}
+export async function revokeGuestAction(streamId: string, inviteId: string, revoked: boolean) {
+  return guestOp(streamId, async (uid) => setGuestRevoked(inviteId, uid, revoked, await getRequestMeta()), revoked ? "Link revoked." : "Link restored.");
+}
+export async function removeGuestAction(streamId: string, inviteId: string) {
+  return guestOp(streamId, (uid) => removeGuest(inviteId, uid), "Guest removed.");
+}
+
+export async function inviteCohostAction(streamId: string, _prev: FormState, formData: FormData): Promise<FormState> {
+  const user = await getCurrentUser();
+  if (!user) return SIGNED_OUT;
+  if (!(await rateLimit("streamWrite", user.id)).success) return TOO_MANY;
+  try {
+    await inviteCohost(streamId, user.id, str(formData, "email"), await getRequestMeta());
+  } catch (err) {
+    return { ...inviteError(err), values: { email: str(formData, "email") } };
+  }
+  revalidatePath(`/streams/${streamId}`);
+  return { status: "success", message: "Invitation sent." };
+}
+
+export async function removeCohostAction(streamId: string, memberId: string) {
+  return guestOp(streamId, async (uid) => removeCohost(memberId, uid, await getRequestMeta()), "Co-host removed.");
+}
+
+export async function leaveStreamAction(memberId: string): Promise<FormState> {
+  const user = await getCurrentUser();
+  if (!user) return SIGNED_OUT;
+  try {
+    await removeCohost(memberId, user.id, await getRequestMeta());
+  } catch (err) {
+    return inviteError(err);
+  }
+  revalidatePath("/streams");
+  redirect("/streams");
 }

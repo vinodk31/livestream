@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { StudioLoader } from "@/components/live/loaders";
 import { requireUser } from "@/server/auth/session";
 import { isLiveKitConfigured } from "@/server/livekit";
-import { StreamError, getStreamForHost } from "@/server/streams/service";
+import { StreamError } from "@/server/streams/service";
+import { getStreamAccess } from "@/server/streams/access";
 import { watchUrl } from "@/server/streams/share";
 
 export const metadata: Metadata = { title: "Studio" };
@@ -11,7 +12,7 @@ export const metadata: Metadata = { title: "Studio" };
 export default async function StudioPage({ params }: PageProps<"/studio/[id]">) {
   const { id } = await params;
   const user = await requireUser(`/studio/${id}`);
-  const stream = await getStreamForHost(id, user.id).catch((err) => {
+  const { stream } = await getStreamAccess(id, user.id).catch((err) => {
     if (err instanceof StreamError) notFound();
     throw err;
   });

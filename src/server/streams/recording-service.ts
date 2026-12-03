@@ -12,6 +12,7 @@ import {
   signedRecordingUrl,
 } from "../recordings";
 import type { RequestMeta } from "../request";
+import { getStreamAccess } from "./access";
 
 /** Called when a new broadcast session starts. Never throws: a recording problem must not stop the stream. */
 export async function startSessionRecording(streamId: string, sessionId: string, room: string): Promise<void> {
@@ -119,15 +120,26 @@ export async function listRecordings(streamId: string): Promise<RecordingRow[]> 
   return rows;
 }
 
-async function ownedSession(sessionId: string, hostId: string): Promise<StreamSession & { title: string }> {
+async function ownedSession(
+  sessionId: string,
+  userId: string,
+  opts: { ownerOnly?: boolean } = {},
+): Promise<StreamSession & { title: string }> {
   if (!/^[0-9a-f-]{36}$/i.test(sessionId)) throw new Error("not_found");
   const [row] = await getDb()
-    .select({ session: streamSessions, title: streams.title })
+    .select({ session: streamSessions, title: streams.title, hostId: streams.hostId })
     .from(streamSessions)
     .innerJoin(streams, eq(streams.id, streamSessions.streamId))
-    .where(and(eq(streamSessions.id, sessionId), eq(streams.hostId, hostId)))
+    .where(eq(streamSessions.id, sessionId))
     .limit(1);
   if (!row) throw new Error("not_found");
+  if (row.hostId !== userId) {
+    if (opts.ownerOnly) throw new Error("not_found");
+    // Co-hosts may watch and download, not delete.
+    await getStreamAccess(row.session.streamId, userId).catch(() => {
+      throw new Error("not_found");
+    });
+  }
   return { ...row.session, title: row.title };
 }
 
@@ -144,7 +156,7 @@ export async function recordingLinks(sessionId: string, hostId: string) {
 }
 
 export async function deleteRecording(sessionId: string, hostId: string, meta: RequestMeta): Promise<void> {
-  const s = await ownedSession(sessionId, hostId);
+  const s = await ownedSession(sessionId, hostId, { ownerOnly: true });
   if (s.recordingUrl) await deleteRecordingObject(s.recordingUrl);
   await getDb().update(streamSessions).set({ recordingStatus: "deleted" }).where(eq(streamSessions.id, s.id));
   await audit({ action: "recording.deleted", actorId: hostId, targetType: "session", targetId: s.id, ip: meta.ip });
