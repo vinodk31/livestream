@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useId, useState } from "react";
-import { Globe, ImagePlus, Link2, Loader2, Lock } from "lucide-react";
+import { Globe, ImagePlus, Link2, Loader2, Lock, MailCheck } from "lucide-react";
 import type { FormState } from "@/app/(auth)/actions";
 import { FormMessage } from "@/components/auth/form-parts";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,7 @@ import type { Privacy } from "@/lib/validation/stream";
 
 const PRIVACY: { value: Privacy; icon: typeof Globe; label: string; hint: string }[] = [
   { value: "unlisted", icon: Link2, label: "Unlisted", hint: "Anyone with the link can watch" },
+  { value: "invite", icon: MailCheck, label: "Invite only", hint: "Only guests you invite, each with their own link" },
   { value: "private", icon: Lock, label: "Private", hint: "Link plus a passcode you share" },
   { value: "public", icon: Globe, label: "Public", hint: "Anyone with the link; may be listed later" },
 ];
@@ -25,7 +26,20 @@ export type StreamFormDefaults = {
   chatEnabled: boolean;
   recordingEnabled: boolean;
   hasPasscode: boolean;
+  /** ISO instant, if scheduled. */
+  scheduledAt?: string | null;
+  scheduledDurationMin?: number | null;
 };
+
+const DURATIONS = [30, 60, 90, 120, 180, 240];
+
+/** "2026-12-06T19:00" in the browser's own time zone, for <input type="datetime-local">. */
+function toLocalInput(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
 
 const EMPTY: StreamFormDefaults = {
   title: "",
@@ -57,6 +71,12 @@ export function StreamForm({
   const v = state.values;
   const [privacy, setPrivacy] = useState<Privacy>((v?.privacy as Privacy) || defaults.privacy);
   const [preview, setPreview] = useState<string | null>(null);
+  const [scheduledLocal, setScheduledLocal] = useState(
+    () => v?.scheduledLocal ?? (defaults.scheduledAt ? toLocalInput(defaults.scheduledAt) : ""),
+  );
+  const scheduledDate = scheduledLocal ? new Date(scheduledLocal) : null;
+  const scheduledIso = scheduledDate && !Number.isNaN(scheduledDate.getTime()) ? scheduledDate.toISOString() : "";
+  const timeZone = typeof Intl !== "undefined" ? Intl.DateTimeFormat().resolvedOptions().timeZone : "";
   // Hide a previous thumbnail error once the user picks another file (until the next submit).
   const [thumbErrorFor, setThumbErrorFor] = useState<FormState | null>(null);
   const uid = useId();
@@ -66,6 +86,8 @@ export function StreamForm({
     description: `${uid}-description`,
     passcode: `${uid}-passcode`,
     thumbnail: `${uid}-thumb`,
+    schedule: `${uid}-schedule`,
+    duration: `${uid}-duration`,
   };
 
   return (
@@ -106,7 +128,7 @@ export function StreamForm({
 
       <fieldset className="grid gap-2">
         <legend className="mb-2 text-sm font-medium">Who can watch?</legend>
-        <div className="grid gap-2 sm:grid-cols-3">
+        <div className="grid gap-2 sm:grid-cols-2">
           {PRIVACY.map(({ value, icon: Icon, label, hint }) => (
             <label
               key={value}
@@ -198,6 +220,58 @@ export function StreamForm({
           <FieldError id={`${ids.thumbnail}-err`} errors={thumbErrorFor === state ? undefined : fe.thumbnail} />
         </div>
       )}
+
+      <fieldset className="grid gap-2">
+        <legend className="mb-2 text-sm font-medium">
+          Schedule <span className="font-normal text-muted-foreground">(optional)</span>
+        </legend>
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="grid gap-1.5">
+            <Label htmlFor={ids.schedule} className="text-xs font-normal text-muted-foreground">
+              Starts at
+            </Label>
+            <Input
+              id={ids.schedule}
+              name="scheduledLocal"
+              type="datetime-local"
+              value={scheduledLocal}
+              onChange={(e) => setScheduledLocal(e.target.value)}
+              className="w-auto"
+              suppressHydrationWarning
+              aria-invalid={fe.scheduledAt ? true : undefined}
+            />
+          </div>
+          <div className="grid gap-1.5">
+            <Label htmlFor={ids.duration} className="text-xs font-normal text-muted-foreground">
+              Expected length
+            </Label>
+            <select
+              id={ids.duration}
+              name="scheduledDurationMin"
+              defaultValue={String(v?.scheduledDurationMin ?? defaults.scheduledDurationMin ?? 60)}
+              disabled={!scheduledLocal}
+              className="h-9 rounded-md border bg-background px-2 text-sm disabled:opacity-50"
+            >
+              {DURATIONS.map((m) => (
+                <option key={m} value={m}>
+                  {m < 60 ? `${m} min` : `${m / 60} hour${m > 60 ? "s" : ""}`}
+                </option>
+              ))}
+            </select>
+          </div>
+          {scheduledLocal && (
+            <Button type="button" variant="ghost" size="sm" onClick={() => setScheduledLocal("")}>
+              Clear
+            </Button>
+          )}
+        </div>
+        <input type="hidden" name="scheduledAt" value={scheduledIso} suppressHydrationWarning />
+        <input type="hidden" name="scheduledTz" value={timeZone} suppressHydrationWarning />
+        <FieldError id={`${ids.schedule}-err`} errors={fe.scheduledAt} />
+        <p className="text-xs text-muted-foreground">
+          Viewers see a countdown and can add it to their calendar. Guest invites include a calendar file.
+        </p>
+      </fieldset>
 
       <div className="grid gap-2">
         <Switch

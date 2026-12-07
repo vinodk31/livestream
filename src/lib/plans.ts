@@ -6,6 +6,8 @@ export const PLANS = {
     monthlyStreamHours: 10,
     maxStreams: 20,
     recordingRetentionDays: 7,
+    maxGuestsPerStream: 100,
+    maxCohostsPerStream: 2,
   },
   pro: {
     name: "Pro",
@@ -13,6 +15,8 @@ export const PLANS = {
     monthlyStreamHours: 100,
     maxStreams: 500,
     recordingRetentionDays: 90,
+    maxGuestsPerStream: 2000,
+    maxCohostsPerStream: 10,
   },
 } as const;
 

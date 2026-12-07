@@ -1,4 +1,5 @@
 import "server-only";
+import type { Privacy } from "@/lib/validation/stream";
 import { and, eq, isNull } from "drizzle-orm";
 import { getDb } from "../db";
 import { streams, users } from "../db/schema";
@@ -8,11 +9,13 @@ export type PublicStream = {
   slug: string;
   title: string;
   description: string | null;
-  privacy: "public" | "unlisted" | "private";
+  privacy: Privacy;
   status: "idle" | "live" | "ended";
   thumbnailUrl: string | null;
   hostName: string;
   chatEnabled: boolean;
+  scheduledAt: Date | null;
+  scheduledDurationMin: number | null;
 };
 
 /** Looks up a stream for anonymous viewers. Disabled streams and disabled hosts are invisible. */
@@ -29,6 +32,8 @@ export async function getPublicStream(slug: string): Promise<PublicStream | null
       thumbnailUrl: streams.thumbnailUrl,
       chatEnabled: streams.chatEnabled,
       hostName: users.name,
+      scheduledAt: streams.scheduledAt,
+      scheduledDurationMin: streams.scheduledDurationMin,
     })
     .from(streams)
     .innerJoin(users, eq(users.id, streams.hostId))

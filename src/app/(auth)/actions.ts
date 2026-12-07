@@ -17,6 +17,7 @@ import { REFRESH_COOKIE, clearAuthCookies, writeAuthCookies } from "@/server/aut
 import * as auth from "@/server/auth/service";
 import { getCurrentUser } from "@/server/auth/session";
 import { rateLimit } from "@/server/rate-limit";
+import { canSignUp, recordSignupReferral } from "@/server/invites/service";
 import { getRequestMeta } from "@/server/request";
 
 export type FormState = {
@@ -55,9 +56,19 @@ export async function registerAction(_prev: FormState, formData: FormData): Prom
   if (!(await rateLimit("register", meta.ip ?? "unknown")).success) {
     return { status: "error", message: TOO_MANY, values };
   }
+  const ref = str(formData, "ref") || null;
+  const next = safeRedirectPath(str(formData, "next"), "/dashboard?welcome=1");
+  if (!(await canSignUp(parsed.data.email, ref))) {
+    return {
+      status: "error",
+      message: "InstantLive is invite-only right now. Ask a member for their invite link, or use the email address you were invited at.",
+      values,
+    };
+  }
 
   try {
-    const { tokens } = await auth.register(parsed.data, meta);
+    const { user, tokens } = await auth.register(parsed.data, meta);
+    await recordSignupReferral(user.id, user.email, ref).catch((err) => console.error("[register] referral", err));
     writeAuthCookies(await cookies(), tokens);
   } catch (err) {
     if (err instanceof auth.AuthError && err.code === "email_taken") {
@@ -70,7 +81,7 @@ export async function registerAction(_prev: FormState, formData: FormData): Prom
     console.error("[register]", err);
     return { status: "error", message: configProblem(err) ?? "Something went wrong. Please try again.", values };
   }
-  redirect("/dashboard?welcome=1");
+  redirect(next);
 }
 
 export async function loginAction(_prev: FormState, formData: FormData): Promise<FormState> {

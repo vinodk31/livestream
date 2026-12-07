@@ -2,7 +2,7 @@ import type { NextRequest } from "next/server";
 import { crossOrigin, errorResponse, json } from "@/server/http";
 import { rateLimit } from "@/server/rate-limit";
 import { metaFromHeaders } from "@/server/request";
-import { accessCookieName, getViewerStream, joinAsViewer } from "@/server/streams/broadcast";
+import { accessCookieName, inviteCookieName, getViewerStream, joinAsViewer } from "@/server/streams/broadcast";
 
 /** Issues a watch-only token. Body: { name?: string } (shown in chat). */
 export async function POST(request: NextRequest, ctx: RouteContext<"/api/public/watch/[slug]/join">) {
@@ -16,7 +16,10 @@ export async function POST(request: NextRequest, ctx: RouteContext<"/api/public/
     if (!stream) return json({ error: "not_found" }, 404);
     const conn = await joinAsViewer(
       slug,
-      request.cookies.get(accessCookieName(stream.id))?.value,
+      {
+        pass: request.cookies.get(accessCookieName(stream.id))?.value,
+        invite: request.cookies.get(inviteCookieName(stream.id))?.value,
+      },
       typeof body.name === "string" ? body.name : "",
       { ...meta, country: request.headers.get("x-vercel-ip-country") },
     );

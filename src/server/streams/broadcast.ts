@@ -3,12 +3,12 @@ import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { and, desc, eq, isNull, lt, sql } from "drizzle-orm";
 import { PLANS } from "@/lib/plans";
 import { getDb } from "../db";
-import { streamSessions, streams, users, viewerStats, type Stream, type StreamSession } from "../db/schema";
+import { streamInvites, streamSessions, streams, users, viewerStats, type Stream, type StreamSession } from "../db/schema";
 import { audit } from "../audit";
 import { verifyPassword } from "../auth/password";
 import {
-  HOST_IDENTITY,
   HOST_OBS_IDENTITY,
+  hostIdentity,
   VIEWER_PREFIX,
   getLiveKit,
   isViewerIdentity,
@@ -16,7 +16,8 @@ import {
 } from "../livekit";
 import type { RequestMeta } from "../request";
 import { getDashboardStats } from "./queries";
-import { getStreamForHost } from "./service";
+import { startSessionRecording, stopSessionRecording } from "./recording-service";
+import { getStreamAccess } from "./access";
 
 /** The studio pings every 15s; after this long without one we assume the host is gone. */
 export const HEARTBEAT_STALE_MS = 60_000;
@@ -96,12 +97,15 @@ export async function startBroadcast(
   source: "browser" | "obs",
   meta: RequestMeta,
 ): Promise<HostConnection> {
-  const stream = await getStreamForHost(streamId, hostId).catch(() => {
+  const { stream } = await getStreamAccess(streamId, hostId).catch(() => {
     throw new BroadcastError("not_found");
   });
+  // Limits come from the owner's plan; verification applies to whoever is going live.
   const host = await hostOf(stream);
-  if (!host.emailVerifiedAt) throw new BroadcastError("email_unverified");
-  if (stream.disabledAt || host.disabledAt) throw new BroadcastError("disabled");
+  const [actor] = await getDb().select().from(users).where(eq(users.id, hostId)).limit(1);
+  if (!actor) throw new BroadcastError("not_found");
+  if (!actor.emailVerifiedAt) throw new BroadcastError("email_unverified");
+  if (stream.disabledAt || host.disabledAt || actor.disabledAt) throw new BroadcastError("disabled");
 
   const plan = PLANS[host.plan];
   const room = roomForStream(stream.id);
@@ -118,19 +122,20 @@ export async function startBroadcast(
     resumed = true;
     await db.update(streamSessions).set({ lastHeartbeatAt: new Date(), source }).where(eq(streamSessions.id, session.id));
   } else {
-    const used = (await getDashboardStats(hostId)).streamedSecondsThisMonth;
+    const used = (await getDashboardStats(stream.hostId)).streamedSecondsThisMonth;
     if (used >= plan.monthlyStreamHours * 3600) throw new BroadcastError("quota_exceeded");
     // Room capacity is enforced by LiveKit too: viewers + host + OBS + a little slack.
     await lk.ensureRoom(room, { maxParticipants: plan.maxConcurrentViewers + 3 });
     [session] = await db.insert(streamSessions).values({ streamId: stream.id, livekitRoom: room, source }).returning();
     await db.update(streams).set({ status: "live", lastLiveAt: new Date() }).where(eq(streams.id, stream.id));
+    if (stream.recordingEnabled) await startSessionRecording(stream.id, session!.id, room);
     await audit({ action: "stream.live", actorId: hostId, targetType: "stream", targetId: stream.id, metadata: { source }, ip: meta.ip });
   }
 
   const token = await lk.createToken({
     room,
-    identity: HOST_IDENTITY,
-    name: host.name,
+    identity: hostIdentity(hostId),
+    name: actor.name,
     grant: { canPublish: true, canSubscribe: true, canPublishData: true, roomAdmin: true },
     ttlSeconds: HOST_TOKEN_TTL,
   });
@@ -143,7 +148,7 @@ export type HeartbeatResult =
 
 /** Keeps the session alive, refreshes the viewer count and enforces the monthly limit mid-stream. */
 export async function heartbeat(streamId: string, hostId: string, meta: RequestMeta): Promise<HeartbeatResult> {
-  const stream = await getStreamForHost(streamId, hostId).catch(() => {
+  const { stream } = await getStreamAccess(streamId, hostId).catch(() => {
     throw new BroadcastError("not_found");
   });
   const session = await activeSession(stream.id);
@@ -151,7 +156,7 @@ export async function heartbeat(streamId: string, hostId: string, meta: RequestM
 
   const host = await hostOf(stream);
   const limit = PLANS[host.plan].monthlyStreamHours * 3600;
-  const used = (await getDashboardStats(hostId)).streamedSecondsThisMonth;
+  const used = (await getDashboardStats(stream.hostId)).streamedSecondsThisMonth;
   if (used >= limit) {
     await endBroadcast(stream.id, hostId, "quota_exceeded", meta);
     return { live: false, reason: "quota_exceeded" };
@@ -205,6 +210,7 @@ export async function endBroadcast(
       .update(streamSessions)
       .set({ endedAt, viewerSeconds: Math.round(seconds) })
       .where(and(eq(streamSessions.id, session.id), isNull(streamSessions.endedAt)));
+    await stopSessionRecording(session);
     try {
       await getLiveKit().deleteRoom(session.livekitRoom);
     } catch (err) {
@@ -272,7 +278,7 @@ export type ObsSettings = { url: string; streamKey: string };
 
 /** Creates (once) an RTMP ingress for the stream's room. Returns the server URL and stream key. */
 export async function getOrCreateObsSettings(streamId: string, hostId: string, regenerate = false): Promise<ObsSettings> {
-  const stream = await getStreamForHost(streamId, hostId).catch(() => {
+  const { stream } = await getStreamAccess(streamId, hostId).catch(() => {
     throw new BroadcastError("not_found");
   });
   const lk = getLiveKit();
@@ -307,10 +313,49 @@ function accessValue(streamId: string, passcodeHash: string): string {
 
 type ViewerStream = Pick<Stream, "id" | "privacy" | "passcodeHash" | "status" | "chatEnabled" | "hostId">;
 
-export function hasViewerAccess(stream: ViewerStream, cookieValue: string | undefined): boolean {
-  if (stream.privacy !== "private") return true;
-  if (!stream.passcodeHash || !cookieValue) return false;
-  return safeEqual(cookieValue, accessValue(stream.id, stream.passcodeHash));
+/** The two ways a browser can prove access: the passcode cookie and a personal invite cookie. */
+export type ViewerCookies = { pass?: string; invite?: string };
+
+export function inviteCookieName(streamId: string): string {
+  return `il_inv_${streamId.replace(/-/g, "").slice(0, 12)}`;
+}
+
+/** Cookie value for a personal invite: "<inviteId>.<hmac>". Revocation is checked against the DB. */
+export function inviteCookieValue(streamId: string, inviteId: string): string {
+  return `${inviteId}.${hmac(`invite:${streamId}:${inviteId}`)}`;
+}
+
+async function validInviteId(streamId: string, value: string | undefined): Promise<string | null> {
+  if (!value) return null;
+  const [inviteId, sig] = value.split(".");
+  if (!inviteId || !sig || !/^[0-9a-f-]{36}$/i.test(inviteId)) return null;
+  if (!safeEqual(sig, hmac(`invite:${streamId}:${inviteId}`))) return null;
+  const [row] = await getDb()
+    .select({ id: streamInvites.id })
+    .from(streamInvites)
+    .where(and(eq(streamInvites.id, inviteId), eq(streamInvites.streamId, streamId), isNull(streamInvites.revokedAt)))
+    .limit(1);
+  return row?.id ?? null;
+}
+
+/**
+ * Who may watch:
+ * - public / unlisted: anyone with the link
+ * - private: the passcode cookie, or a personal invite
+ * - invite: a personal invite only
+ * Returns the invite used (if any) so joins can be attributed to the guest.
+ */
+export async function resolveViewerAccess(
+  stream: ViewerStream,
+  cookies: ViewerCookies,
+): Promise<{ ok: boolean; inviteId: string | null }> {
+  const inviteId = await validInviteId(stream.id, cookies.invite);
+  if (stream.privacy === "public" || stream.privacy === "unlisted") return { ok: true, inviteId };
+  if (inviteId) return { ok: true, inviteId };
+  if (stream.privacy === "private" && stream.passcodeHash && cookies.pass) {
+    return { ok: safeEqual(cookies.pass, accessValue(stream.id, stream.passcodeHash)), inviteId: null };
+  }
+  return { ok: false, inviteId: null };
 }
 
 /** Loads the stream behind a public slug, hiding disabled streams and disabled hosts. */
@@ -346,10 +391,10 @@ export async function unlockWithPasscode(slug: string, passcode: string): Promis
 
 export type ViewerState = { status: "idle" | "live" | "ended" | "locked" };
 
-export async function getViewerState(slug: string, accessCookie: string | undefined, meta: RequestMeta): Promise<ViewerState | null> {
+export async function getViewerState(slug: string, cookies: ViewerCookies, meta: RequestMeta): Promise<ViewerState | null> {
   const stream = await getViewerStream(slug);
   if (!stream) return null;
-  if (!hasViewerAccess(stream, accessCookie)) return { status: "locked" };
+  if (!(await resolveViewerAccess(stream, cookies)).ok) return { status: "locked" };
   if (stream.status === "live" && (await sweepIfStale(stream.id, meta))) return { status: "ended" };
   return { status: stream.status };
 }
@@ -367,13 +412,14 @@ export type ViewerConnection = { wsUrl: string; token: string; viewerId: string;
 /** Issues a watch-only LiveKit token for an anonymous viewer and records the join. */
 export async function joinAsViewer(
   slug: string,
-  accessCookie: string | undefined,
+  cookies: ViewerCookies,
   displayName: string,
   meta: RequestMeta & { country?: string | null },
 ): Promise<ViewerConnection> {
   const stream = await getViewerStream(slug);
   if (!stream) throw new BroadcastError("not_found");
-  if (!hasViewerAccess(stream, accessCookie)) throw new BroadcastError("locked");
+  const access = await resolveViewerAccess(stream, cookies);
+  if (!access.ok) throw new BroadcastError("locked");
   if (stream.status !== "live" || (await sweepIfStale(stream.id, meta))) throw new BroadcastError("not_live");
   const session = await activeSession(stream.id);
   if (!session) throw new BroadcastError("not_live");
@@ -391,6 +437,7 @@ export async function joinAsViewer(
       viewerKey: randomBytes(12).toString("base64url"),
       deviceType: deviceTypeFromUserAgent(meta.userAgent),
       country: meta.country && /^[A-Z]{2}$/.test(meta.country) ? meta.country : null,
+      inviteId: access.inviteId,
       leftAt: new Date(),
     })
     .returning({ id: viewerStats.id });

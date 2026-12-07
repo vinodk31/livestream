@@ -12,6 +12,7 @@ import { AuthError, changePassword } from "@/server/auth/service";
 import { getCurrentUser, getSession } from "@/server/auth/session";
 import { rateLimit } from "@/server/rate-limit";
 import { getRequestMeta } from "@/server/request";
+import { InviteError, sendAccountInvites } from "@/server/invites/service";
 
 const TOO_MANY = "Too many attempts. Please wait a few minutes and try again.";
 const SIGNED_OUT: FormState = { status: "error", message: "Your session expired. Please sign in again." };
@@ -102,4 +103,25 @@ export async function deleteAccountAction(_prev: FormState, formData: FormData):
   }
   clearAuthCookies(await cookies());
   redirect("/?deleted=1");
+}
+
+export async function sendAccountInvitesAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const user = await getCurrentUser();
+  if (!user) return SIGNED_OUT;
+  if (!(await rateLimit("accountInvite", user.id)).success) return { status: "error", message: TOO_MANY };
+  const raw = str(formData, "emails").slice(0, 5000);
+  const emails = raw.split(/[\s,;]+/).filter(Boolean).slice(0, 20);
+  try {
+    const { sent, failed, alreadyMembers } = await sendAccountInvites(user.id, emails, await getRequestMeta());
+    revalidatePath("/settings");
+    const parts: string[] = [];
+    if (sent) parts.push(`Sent ${sent} ${sent === 1 ? "invitation" : "invitations"}.`);
+    if (alreadyMembers.length) parts.push(`${alreadyMembers.length} already on InstantLive.`);
+    if (failed.length) parts.push(`Couldn't email ${failed.join(", ")}. Share your link with them instead.`);
+    return { status: failed.length && !sent ? "error" : "success", message: parts.join(" ") || "Nothing new to send." };
+  } catch (err) {
+    if (err instanceof InviteError) return { status: "error", message: "Enter at least one valid email address.", values: { emails: raw } };
+    console.error("[account-invites]", err);
+    return { status: "error", message: "Something went wrong. Please try again.", values: { emails: raw } };
+  }
 }

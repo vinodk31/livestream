@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, Lock } from "lucide-react";
+import { Loader2, Lock, MailCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -66,6 +66,21 @@ export function PasscodeGate({ slug }: { slug: string }) {
           {pending && <Loader2 className="animate-spin" aria-hidden />} Watch
         </Button>
       </form>
+    </div>
+  );
+}
+
+export function InviteOnlyGate() {
+  return (
+    <div className="relative flex aspect-video items-center justify-center overflow-hidden rounded-xl bg-neutral-900 px-6">
+      <div className="grid max-w-sm justify-items-center gap-3 text-center text-white">
+        <MailCheck className="size-8" aria-hidden />
+        <p className="text-lg font-medium">This stream is invite-only</p>
+        <p className="text-sm text-white/70">
+          Open the personal link from your invitation email or message. If you were invited and still see this, ask the host to
+          send your link again.
+        </p>
+      </div>
     </div>
   );
 }

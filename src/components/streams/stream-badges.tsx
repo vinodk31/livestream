@@ -1,4 +1,4 @@
-import { Ban, Globe, Link2, Lock } from "lucide-react";
+import { Ban, Globe, Link2, Lock, MailCheck } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 
 export function StatusBadge({ status, disabled }: { status: "idle" | "live" | "ended"; disabled?: boolean }) {
@@ -23,6 +23,7 @@ const PRIVACY = {
   public: { icon: Globe, label: "Public", hint: "Listed and visible to anyone" },
   unlisted: { icon: Link2, label: "Unlisted", hint: "Anyone with the link" },
   private: { icon: Lock, label: "Private", hint: "Link and passcode required" },
+  invite: { icon: MailCheck, label: "Invite only", hint: "Only guests with a personal invite link" },
 } as const;
 
 export function PrivacyBadge({ privacy }: { privacy: keyof typeof PRIVACY }) {

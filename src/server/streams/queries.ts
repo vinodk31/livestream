@@ -1,4 +1,5 @@
 import "server-only";
+import type { Privacy } from "@/lib/validation/stream";
 import { and, count, desc, eq, gte, ilike, max, sql, sum, type SQL } from "drizzle-orm";
 import { getDb } from "../db";
 import { streamSessions, streams } from "../db/schema";
@@ -10,12 +11,13 @@ export type StreamListItem = {
   id: string;
   slug: string;
   title: string;
-  privacy: "public" | "unlisted" | "private";
+  privacy: Privacy;
   status: "idle" | "live" | "ended";
   thumbnailUrl: string | null;
   disabled: boolean;
   createdAt: Date;
   lastLiveAt: Date | null;
+  scheduledAt: Date | null;
   totalViews: number;
   broadcasts: number;
 };
@@ -121,6 +123,7 @@ export async function listStreams(
         disabledAt: streams.disabledAt,
         createdAt: streams.createdAt,
         lastLiveAt: streams.lastLiveAt,
+        scheduledAt: streams.scheduledAt,
         views: totals.views,
         broadcasts: totals.broadcasts,
       })
@@ -149,6 +152,7 @@ export async function listStreams(
       disabled: r.disabledAt != null,
       createdAt: r.createdAt,
       lastLiveAt: r.lastLiveAt,
+      scheduledAt: r.scheduledAt,
       totalViews: r.views ?? 0,
       broadcasts: r.broadcasts ?? 0,
     })),
