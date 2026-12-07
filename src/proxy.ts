@@ -8,6 +8,7 @@ import {
 } from "@/server/auth/cookies";
 import { verifyAccessToken } from "@/server/auth/jwt";
 import { refreshSession } from "@/server/auth/session-store";
+import { buildCsp, generateNonce } from "@/server/csp";
 import { metaFromHeaders } from "@/server/request";
 
 const PROTECTED_PREFIXES = ["/dashboard", "/streams", "/settings", "/admin", "/studio"];
@@ -23,6 +24,25 @@ function matches(pathname: string, prefixes: string[]) {
  * Real authorization happens in the Data Access Layer (src/server/auth/session.ts).
  */
 export async function proxy(request: NextRequest) {
+  const nonce = generateNonce();
+  const csp = buildCsp(nonce);
+  // Next.js reads the nonce from the request's CSP header while rendering.
+  request.headers.set("Content-Security-Policy", csp);
+  request.headers.set("x-nonce", nonce);
+
+  // Public viewer pages never need a host session: skip the token work (and its DB hit).
+  const response = isPublicViewerPath(request.nextUrl.pathname)
+    ? NextResponse.next({ request: { headers: request.headers } })
+    : await authGate(request);
+  response.headers.set("Content-Security-Policy", csp);
+  return response;
+}
+
+function isPublicViewerPath(pathname: string) {
+  return pathname === "/watch" || pathname.startsWith("/watch/");
+}
+
+async function authGate(request: NextRequest): Promise<NextResponse> {
   const { pathname, search } = request.nextUrl;
   let claims = await verifyAccessToken(request.cookies.get(ACCESS_COOKIE)?.value);
   let newTokens: { accessToken: string; refreshToken?: string } | null = null;
@@ -73,8 +93,9 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Skip static assets, images and the public watch/API endpoints that never need a host session.
+  // Skip static assets and the machine-to-machine/public API endpoints that never render HTML
+  // or need a host session. Pages (including /watch) all get the CSP.
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|robots.txt|sitemap.xml|watch|api/public|api/livekit|api/cron|.*\\.(?:png|jpg|jpeg|gif|svg|webp|ico|txt|xml)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|icon.svg|robots.txt|sitemap.xml|opengraph-image|api/public|api/livekit|api/cron|api/health|.*\\.(?:png|jpg|jpeg|gif|svg|webp|ico|txt|xml)$).*)",
   ],
 };

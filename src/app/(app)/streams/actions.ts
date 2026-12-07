@@ -250,6 +250,8 @@ async function guestOp(streamId: string, fn: (userId: string) => Promise<unknown
 }
 
 export async function resendGuestAction(streamId: string, inviteId: string) {
+  const user = await getCurrentUser();
+  if (user && !(await rateLimit("guestResend", user.id)).success) return TOO_MANY;
   return guestOp(streamId, (uid) => resendGuestInvite(inviteId, uid), "Invite sent again.");
 }
 export async function revokeGuestAction(streamId: string, inviteId: string, revoked: boolean) {

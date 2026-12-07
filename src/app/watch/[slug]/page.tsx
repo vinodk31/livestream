@@ -18,11 +18,24 @@ export async function generateMetadata({ params }: PageProps<"/watch/[slug]">): 
   const stream = await getPublicStream((await params).slug);
   if (!stream) return { title: "Stream not found", robots: { index: false } };
   const isPrivate = stream.privacy === "private" || stream.privacy === "invite";
+  const title = isPrivate ? "Private stream" : stream.title;
+  const description = isPrivate
+    ? "You've been invited to a private live stream on InstantLive."
+    : (stream.description ?? `A live stream by ${stream.hostName}`);
   return {
-    title: isPrivate ? "Private stream" : stream.title,
-    description: isPrivate ? undefined : (stream.description ?? `A live stream by ${stream.hostName}`),
+    title,
+    description,
     robots: { index: stream.privacy === "public", follow: false },
     referrer: "no-referrer",
+    alternates: { canonical: `/watch/${stream.slug}` },
+    // Link previews (WhatsApp, iMessage, Slack...). Private streams don't reveal their title or thumbnail.
+    openGraph: {
+      type: "video.other",
+      title,
+      description,
+      url: `/watch/${stream.slug}`,
+      ...(!isPrivate && stream.thumbnailUrl ? { images: [{ url: stream.thumbnailUrl }] } : {}),
+    },
   };
 }
 
