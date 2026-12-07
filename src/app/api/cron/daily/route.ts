@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
 import { timingSafeEqual } from "node:crypto";
 import { json } from "@/server/http";
+import { purgeExpiredData } from "@/server/maintenance";
 import { sweepAllStale } from "@/server/streams/broadcast";
 import { purgeExpiredRecordings } from "@/server/streams/recording-service";
 
@@ -13,6 +14,10 @@ export async function GET(request: NextRequest) {
     return json({ error: "unauthorized" }, 401);
   }
   const meta = { ip: null, userAgent: "vercel-cron" };
-  const [stale, purged] = await Promise.all([sweepAllStale(meta), purgeExpiredRecordings()]);
-  return json({ ok: true, staleBroadcastsEnded: stale, recordingsDeleted: purged });
+  const [stale, purged, cleaned] = await Promise.all([
+    sweepAllStale(meta),
+    purgeExpiredRecordings(),
+    purgeExpiredData(),
+  ]);
+  return json({ ok: true, staleBroadcastsEnded: stale, recordingsDeleted: purged, ...cleaned });
 }

@@ -2,7 +2,7 @@
 
 Go live from the browser, share a link, and viewers watch instantly: no account, no app, no sign-up.
 
-**Status:** Phase 1 in progress. Done: project setup, database schema, authentication, host dashboard (dashboard, My Streams, settings), stream creation (privacy, passcodes, thumbnails, share link, QR codes), live streaming (browser studio, OBS/RTMP, viewer player, chat), recording & replay, admin, invites (guest lists, co-hosts, referrals, scheduling).
+**Status:** Phase 1 complete: authentication, host dashboard, streams (privacy, passcodes, thumbnails, share links, QR codes), live streaming (browser studio, OBS/RTMP, viewer player, chat), recording & replay, admin & reports, invites (guest lists, co-hosts, referrals, scheduling & calendar), security hardening, and the public site (landing, Terms, Privacy, SEO).
 
 ## Stack
 
@@ -87,11 +87,26 @@ npm run db:make-admin -- you@example.com
    | `APP_URL` | your production URL, e.g. `https://instantlive.vercel.app` |
    | `RESEND_API_KEY` | from resend.com → API Keys |
    | `EMAIL_FROM` | e.g. `InstantLive <no-reply@yourdomain.com>` (domain verified in Resend) |
-   | `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` | from LiveKit Cloud → Settings → Keys (needed from module 5) |
+   | `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` | from LiveKit Cloud → Settings → Keys |
+   | `RECORDING_S3_*` | recording bucket (see [Recording & replays](#recording--replays)) |
+   | `CRON_SECRET` | any long random string (daily cleanup) |
+   | `CONTACT_EMAIL` | where users reach you; shown on Terms, Privacy and the footer |
+   | `LEGAL_ENTITY_NAME` | the person or company running the service (defaults to "InstantLive") |
+   | `LEGAL_JURISDICTION` | governing law for the Terms, e.g. `the State of California, USA` |
 
 4. **Redeploy.** The first deploy fails until Postgres is connected; that's expected.
 
 > Until you verify a sending domain in Resend, Resend only delivers to your own account email.
+
+### Launch checklist
+
+- [ ] Make your account an admin (`npm run db:make-admin -- you@example.com` against the production database).
+- [ ] Buy a domain, add it to the Vercel project, set `APP_URL` to it, and verify it in Resend (`EMAIL_FROM` on that domain).
+- [ ] Set `CONTACT_EMAIL`, `LEGAL_ENTITY_NAME` and `LEGAL_JURISDICTION`. Until `CONTACT_EMAIL` is set, the legal pages show a highlighted `[contact email]` placeholder.
+- [ ] Have a lawyer review `src/app/terms/page.tsx` and `src/app/privacy/page.tsx` (plain-language drafts written for this app) and bump `LEGAL_UPDATED` in `src/lib/site.ts` when the text changes.
+- [ ] Connect Vercel Blob (thumbnails), a recording bucket, and `CRON_SECRET`.
+- [ ] Remove `TEST_LOGIN_KEY` / `TEST_LOGIN_EMAIL` from production.
+- [ ] Do a real end-to-end stream on a phone and a laptop, with a recording.
 
 ## Live streaming
 
@@ -153,4 +168,9 @@ Disabling a user signs them out everywhere and ends their live broadcasts; disab
 - Email verification and password reset use 6-digit codes: single-use, valid 15 minutes, burned after 5 wrong guesses, stored only as an HMAC keyed with `AUTH_SECRET` and bound to the user and purpose; requesting a new code invalidates the old one.
 - No account enumeration on forgot-password; login errors are generic.
 - Rate limits on login (per IP and per account), sign-up, reset, resend and refresh.
-- Audit log of auth events (`audit_logs`), security headers, open-redirect protection, CSRF covered by SameSite cookies + Server Action origin checks + an Origin check on the refresh route.
+- Audit log of auth, stream, invite and admin events (`audit_logs`), open-redirect protection, CSRF covered by SameSite cookies + Server Action origin checks + Origin checks on public POST routes.
+- **Content Security Policy** with a fresh nonce per request (`src/server/csp.ts`, applied in `src/proxy.ts`): scripts only from our origin with the nonce (`'strict-dynamic'`), no plugins, no framing (`frame-ancestors 'none'`), forms only to our origin, and network/media access limited to our origin, LiveKit and the recording bucket. Because Next.js stamps the nonce while rendering, every page renders per request (the root layout awaits `connection()`).
+- Other headers: HSTS (preload), `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`, and a `Permissions-Policy` that only allows camera/mic/screen capture on our own origin.
+- Rate limits on every sign-in, email-sending, upload, broadcast and public viewer endpoint; the full list is `RATE_LIMITS` in `src/server/rate-limit.ts`.
+- Data minimisation: the daily cron deletes expired sign-in sessions and email codes and strips IP addresses from audit entries after 90 days (`src/server/maintenance.ts`); chat is never stored; report IPs are stored only as an HMAC.
+- Dependencies: `npm audit --omit=dev` is clean. `zod` is pinned for `@vercel/blob`'s CLI-config dependency via `overrides`. The remaining advisories are in `drizzle-kit`'s dev-only tooling (esbuild dev server), which is never deployed.
