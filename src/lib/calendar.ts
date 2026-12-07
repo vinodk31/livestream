@@ -37,10 +37,11 @@ export function buildIcs(e: CalendarEvent, now = new Date()): string {
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
-    "PRODID:-//InstantLive//Streams//EN",
+    "PRODID:-//HearthLive//Streams//EN",
     "CALSCALE:GREGORIAN",
     "METHOD:PUBLISH",
     "BEGIN:VEVENT",
+    // Stable from the original name so calendar apps keep matching events already sent.
     `UID:${e.uid}@instantlive`,
     `DTSTAMP:${icsDate(now)}`,
     `DTSTART:${icsDate(e.start)}`,

@@ -274,7 +274,7 @@ describe("co-hosts", () => {
   });
 });
 
-describe("join InstantLive", () => {
+describe("join HearthLive", () => {
   it("gives each user a stable referral link and credits sign-ups", async () => {
     const code = await getOrCreateReferralCode(ownerId);
     expect(code).toMatch(/^[a-z0-9]{8}$/);

@@ -1,4 +1,4 @@
-# InstantLive
+# HearthLive
 
 Go live from the browser, share a link, and viewers watch instantly: no account, no app, no sign-up.
 
@@ -84,14 +84,14 @@ npm run db:make-admin -- you@example.com
    | Name | Value |
    |---|---|
    | `AUTH_SECRET` | output of `openssl rand -base64 48` |
-   | `APP_URL` | your production URL, e.g. `https://instantlive.vercel.app` |
+   | `APP_URL` | your production URL, e.g. `https://hearthlive.com` |
    | `RESEND_API_KEY` | from resend.com → API Keys |
-   | `EMAIL_FROM` | e.g. `InstantLive <no-reply@yourdomain.com>` (domain verified in Resend) |
+   | `EMAIL_FROM` | e.g. `HearthLive <no-reply@yourdomain.com>` (domain verified in Resend) |
    | `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` | from LiveKit Cloud → Settings → Keys |
    | `RECORDING_S3_*` | recording bucket (see [Recording & replays](#recording--replays)) |
    | `CRON_SECRET` | any long random string (daily cleanup) |
    | `CONTACT_EMAIL` | where users reach you; shown on Terms, Privacy and the footer |
-   | `LEGAL_ENTITY_NAME` | the person or company running the service (defaults to "InstantLive") |
+   | `LEGAL_ENTITY_NAME` | the person or company running the service (defaults to "HearthLive") |
    | `LEGAL_JURISDICTION` | governing law for the Terms, e.g. `the State of California, USA` |
 
 4. **Redeploy.** The first deploy fails until Postgres is connected; that's expected.
@@ -122,13 +122,13 @@ npm run db:make-admin -- you@example.com
 Every broadcast of a stream with **Record the stream** on is recorded by LiveKit Egress straight to your own S3-compatible bucket. After the broadcast ends, the viewer link shows the latest replay, and the host can watch, download or delete recordings on the stream page. Recordings are deleted after the plan's retention (7 days on Free) by a daily cron job.
 
 **Set up Cloudflare R2 (recommended: no charge for people watching replays):**
-1. Cloudflare dashboard → **R2** → **Create bucket** (e.g. `instantlive-recordings`). Keep it private.
+1. Cloudflare dashboard → **R2** → **Create bucket** (e.g. `hearthlive-recordings`). Keep it private.
 2. R2 → **Manage API tokens** → **Create API token** with *Object Read & Write* on that bucket. Copy the Access Key ID and Secret.
 3. In Vercel → Environment Variables:
 
    | Name | Value |
    |---|---|
-   | `RECORDING_S3_BUCKET` | `instantlive-recordings` |
+   | `RECORDING_S3_BUCKET` | `hearthlive-recordings` |
    | `RECORDING_S3_ACCESS_KEY_ID` | from step 2 |
    | `RECORDING_S3_SECRET_ACCESS_KEY` | from step 2 |
    | `RECORDING_S3_ENDPOINT` | `https://<account-id>.r2.cloudflarestorage.com` |

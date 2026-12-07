@@ -7,7 +7,7 @@ import { AUDIT_IP_RETENTION_DAYS } from "@/server/maintenance";
 
 export const metadata: Metadata = {
   title: "Privacy Policy",
-  description: "What InstantLive collects, why, who processes it, and how long we keep it.",
+  description: "What HearthLive collects, why, who processes it, and how long we keep it.",
   alternates: { canonical: "/privacy" },
 };
 
@@ -27,7 +27,7 @@ export default function Page() {
   return (
     <LegalPage title="Privacy Policy">
       <p>
-        This policy explains what personal data {entity} (&quot;we&quot;) collects when you use InstantLive, why,
+        This policy explains what personal data {entity} (&quot;we&quot;) collects when you use HearthLive, why,
         who helps us process it, and the choices you have. We collect as little as we need to run live streams, we
         don&apos;t show ads, and we don&apos;t sell personal data.
       </p>
@@ -76,7 +76,7 @@ export default function Page() {
       </table>
 
       <h2>Who processes data for us</h2>
-      <p>We use these providers to run InstantLive. They process data only on our instructions and under data-processing terms.</p>
+      <p>We use these providers to run HearthLive. They process data only on our instructions and under data-processing terms.</p>
       <table className="w-full text-sm">
         <thead>
           <tr><th>Provider</th><th>What for</th><th>Where</th></tr>
@@ -114,7 +114,7 @@ export default function Page() {
       </p>
 
       <h2>Children</h2>
-      <p>InstantLive accounts are not for children under 16. If you believe a child has given us personal data, contact us and we will delete it.</p>
+      <p>HearthLive accounts are not for children under 16. If you believe a child has given us personal data, contact us and we will delete it.</p>
 
       <h2>Security</h2>
       <p>

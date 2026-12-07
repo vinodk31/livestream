@@ -16,13 +16,25 @@ export default function Image() {
           flexDirection: "column",
           justifyContent: "space-between",
           padding: 80,
-          background: "linear-gradient(135deg, #0a0a0a 0%, #1c1917 60%, #3b0d0d 100%)",
+          background: "linear-gradient(135deg, #0c0a09 0%, #1c1917 55%, #431407 100%)",
           color: "white",
           fontFamily: "sans-serif",
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: 20, fontSize: 40, fontWeight: 600 }}>
-          <div style={{ width: 28, height: 28, borderRadius: 999, background: "#ef4444", display: "flex" }} />
+          <svg width="44" height="44" viewBox="0 0 24 24">
+            <defs>
+              <linearGradient id="e" x1="0" y1="1" x2="0" y2="0">
+                <stop offset="0" stopColor="#ef4444" />
+                <stop offset="0.6" stopColor="#f97316" />
+                <stop offset="1" stopColor="#fbbf24" />
+              </linearGradient>
+            </defs>
+            <path
+              fill="url(#e)"
+              d="M12 1.8c.9 3.1 4.9 5.6 4.9 10.6a4.9 4.9 0 0 1-9.8 0c0-2.4 1-4.1 2.4-5.4.1 1.7.9 2.9 2.1 3.4-.6-3.1-.3-5.9.4-8.6Z"
+            />
+          </svg>
           {SITE_NAME}
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>

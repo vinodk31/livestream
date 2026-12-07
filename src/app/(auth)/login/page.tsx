@@ -32,7 +32,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
         <LoginForm next={next} />
       </CardContent>
       <CardFooter className="justify-center text-sm text-muted-foreground">
-        New to InstantLive?&nbsp;
+        New to HearthLive?&nbsp;
         <Link href="/register" className="font-medium text-foreground underline-offset-4 hover:underline">
           Create an account
         </Link>

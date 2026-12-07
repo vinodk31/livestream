@@ -423,7 +423,7 @@ export async function listSharedStreams(userId: string) {
     .orderBy(desc(streams.updatedAt));
 }
 
-// ---------- Join InstantLive (referrals) ----------
+// ---------- Join HearthLive (referrals) ----------
 
 const CODE_ALPHABET = "23456789abcdefghjkmnpqrstuvwxyz";
 
@@ -503,7 +503,7 @@ export async function recordSignupReferral(userId: string, email: string, refCod
   }
 }
 
-/** Emails "join InstantLive" invitations with the inviter's referral link. */
+/** Emails "join HearthLive" invitations with the inviter's referral link. */
 export async function sendAccountInvites(inviterId: string, emails: string[], meta: RequestMeta) {
   const db = getDb();
   const [inviter] = await db.select().from(users).where(eq(users.id, inviterId)).limit(1);

@@ -15,6 +15,6 @@ export const env = {
     return url.replace(/\/$/, "");
   },
   get emailFrom(): string {
-    return process.env.EMAIL_FROM ?? "InstantLive <onboarding@resend.dev>";
+    return process.env.EMAIL_FROM ?? "HearthLive <onboarding@resend.dev>";
   },
 };

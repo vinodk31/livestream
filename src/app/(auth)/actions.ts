@@ -61,7 +61,7 @@ export async function registerAction(_prev: FormState, formData: FormData): Prom
   if (!(await canSignUp(parsed.data.email, ref))) {
     return {
       status: "error",
-      message: "InstantLive is invite-only right now. Ask a member for their invite link, or use the email address you were invited at.",
+      message: "HearthLive is invite-only right now. Ask a member for their invite link, or use the email address you were invited at.",
       values,
     };
   }

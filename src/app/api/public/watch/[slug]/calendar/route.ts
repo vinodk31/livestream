@@ -30,7 +30,7 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/public/w
   return new NextResponse(ics, {
     headers: {
       "Content-Type": "text/calendar; charset=utf-8",
-      "Content-Disposition": `attachment; filename="instantlive-${slug}.ics"`,
+      "Content-Disposition": `attachment; filename="hearthlive-${slug}.ics"`,
       "Cache-Control": "private, no-store",
     },
   });

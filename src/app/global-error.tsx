@@ -21,7 +21,7 @@ export default function GlobalError({ error, retry }: { error: unknown; retry: (
           color: "#0a0a0a",
         }}
       >
-        <h1 style={{ fontSize: 24, margin: 0 }}>InstantLive is having trouble</h1>
+        <h1 style={{ fontSize: 24, margin: 0 }}>HearthLive is having trouble</h1>
         <p style={{ margin: 0, color: "#57534e", maxWidth: 420 }}>
           Something went wrong on our side. Please try again in a moment.
         </p>

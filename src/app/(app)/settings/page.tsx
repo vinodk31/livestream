@@ -60,7 +60,7 @@ export default async function SettingsPage() {
       <Card id="invite">
         <CardHeader>
           <CardTitle>Invite friends</CardTitle>
-          <CardDescription>Know someone who streams events, services or classes? Invite them to InstantLive.</CardDescription>
+          <CardDescription>Know someone who streams events, services or classes? Invite them to HearthLive.</CardDescription>
         </CardHeader>
         <CardContent>
           <InviteFriends

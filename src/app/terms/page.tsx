@@ -6,7 +6,7 @@ import { legalDetails } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "Terms of Service",
-  description: "The rules for using InstantLive to stream and watch.",
+  description: "The rules for using HearthLive to stream and watch.",
   alternates: { canonical: "/terms" },
 };
 
@@ -18,13 +18,13 @@ export default function Page() {
     <LegalPage title="Terms of Service">
       <p>
         These terms are an agreement between you and {entity} (&quot;we&quot;, &quot;us&quot;) about your use of
-        InstantLive, the website and service for streaming live video to people through a shareable link. By creating
+        HearthLive, the website and service for streaming live video to people through a shareable link. By creating
         an account or watching a stream you agree to them. If you don&apos;t agree, please don&apos;t use the service.
       </p>
 
       <h2>1. The service</h2>
       <p>
-        InstantLive lets a host broadcast live video and audio from a browser or streaming software, share a link,
+        HearthLive lets a host broadcast live video and audio from a browser or streaming software, share a link,
         chat with viewers, and keep a recording for a limited time. Viewers can watch without an account. The service
         is currently offered free of charge as a beta: features and limits may change, and it may occasionally be
         unavailable while we improve it.
@@ -47,7 +47,7 @@ export default function Page() {
       </p>
 
       <h2>4. Rules for streaming and chatting</h2>
-      <p>You agree not to use InstantLive to stream, share or do anything that:</p>
+      <p>You agree not to use HearthLive to stream, share or do anything that:</p>
       <ul>
         <li>is illegal, or promotes or helps with illegal activity;</li>
         <li>sexually exploits or endangers children, in any way;</li>
@@ -88,7 +88,7 @@ export default function Page() {
 
       <h2>8. Ending your use</h2>
       <p>
-        You can stop using InstantLive and delete your account whenever you like. We may suspend or end your access if
+        You can stop using HearthLive and delete your account whenever you like. We may suspend or end your access if
         you seriously or repeatedly break these terms, if we are required to by law, or if we stop offering the
         service, in which case we will give you reasonable notice where we can so you can download your recordings.
       </p>
@@ -97,7 +97,7 @@ export default function Page() {
       <p>
         Live video depends on your connection, device and third-party networks. The service is provided &quot;as
         is&quot; and &quot;as available&quot;: we don&apos;t promise it will be uninterrupted, error-free, or that
-        every stream or recording will succeed. Please don&apos;t rely on InstantLive as the only way to capture an
+        every stream or recording will succeed. Please don&apos;t rely on HearthLive as the only way to capture an
         event that can&apos;t be repeated.
       </p>
 
@@ -116,7 +116,7 @@ export default function Page() {
       <h2>11. Changes to these terms</h2>
       <p>
         We may update these terms as the service changes. If a change materially affects you we will tell you by
-        email or in the app before it takes effect. Continuing to use InstantLive after that means you accept the
+        email or in the app before it takes effect. Continuing to use HearthLive after that means you accept the
         updated terms.
       </p>
 

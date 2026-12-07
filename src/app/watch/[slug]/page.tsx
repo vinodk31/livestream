@@ -20,7 +20,7 @@ export async function generateMetadata({ params }: PageProps<"/watch/[slug]">): 
   const isPrivate = stream.privacy === "private" || stream.privacy === "invite";
   const title = isPrivate ? "Private stream" : stream.title;
   const description = isPrivate
-    ? "You've been invited to a private live stream on InstantLive."
+    ? "You've been invited to a private live stream on HearthLive."
     : (stream.description ?? `A live stream by ${stream.hostName}`);
   return {
     title,
