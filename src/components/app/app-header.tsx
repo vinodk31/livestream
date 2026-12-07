@@ -13,18 +13,24 @@ export function AppHeader({ user }: { user: CurrentUser }) {
     ...(user.role === "admin" ? [{ href: "/admin", label: "Admin" }] : []),
   ];
   return (
-    <header className="border-b bg-background">
-      <div className="mx-auto flex h-14 max-w-6xl items-center gap-6 px-4">
+    <header className="sticky top-0 z-40 border-b border-black/[0.06] bg-white/80 backdrop-blur-xl">
+      <div className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-4">
         <Logo />
         <nav aria-label="Main" className="hidden sm:block">
           <NavLinks items={nav} className="flex items-center gap-1 text-sm" />
         </nav>
-        <div className="ml-auto flex items-center gap-3">
-          <span className="hidden max-w-48 truncate text-sm text-muted-foreground md:inline" title={user.email}>
-            {user.name}
+        <div className="ml-auto flex items-center gap-2">
+          <span className="hidden items-center gap-2 md:inline-flex" title={user.email}>
+            <span
+              aria-hidden
+              className="grid size-8 place-items-center rounded-full bg-gradient-to-br from-live to-amber-500 text-xs font-bold text-white uppercase"
+            >
+              {user.name.trim().charAt(0) || "?"}
+            </span>
+            <span className="max-w-40 truncate text-sm font-medium">{user.name}</span>
           </span>
           <form action={logoutAction}>
-            <Button variant="ghost" size="sm" type="submit">
+            <Button variant="ghost" size="sm" type="submit" className="rounded-full text-muted-foreground">
               <LogOut aria-hidden />
               Sign out
             </Button>
@@ -32,7 +38,7 @@ export function AppHeader({ user }: { user: CurrentUser }) {
         </div>
       </div>
       <nav aria-label="Main" className="sm:hidden">
-        <NavLinks items={nav} className="flex gap-1 overflow-x-auto px-2 pb-2 text-sm" />
+        <NavLinks items={nav} className="flex gap-1 overflow-x-auto px-3 pb-2.5 text-sm" />
       </nav>
     </header>
   );

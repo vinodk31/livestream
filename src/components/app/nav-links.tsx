@@ -18,8 +18,8 @@ export function NavLinks({ items, className, itemClassName }: { items: NavItem[]
             href={item.href}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "rounded-md px-3 py-1.5 whitespace-nowrap transition-colors hover:bg-accent hover:text-foreground",
-              active ? "bg-accent font-medium text-foreground" : "text-muted-foreground",
+              "rounded-full px-3.5 py-1.5 whitespace-nowrap transition-colors hover:bg-accent hover:text-foreground",
+              active ? "bg-neutral-900 font-medium text-white hover:bg-neutral-800 hover:text-white" : "text-muted-foreground",
               itemClassName,
             )}
           >

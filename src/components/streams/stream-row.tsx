@@ -2,19 +2,28 @@ import Link from "next/link";
 import { Eye, Radio } from "lucide-react";
 import { formatCount, formatRelative } from "@/lib/format";
 import type { StreamListItem } from "@/server/streams/queries";
+import { cn } from "@/lib/utils";
 import { PrivacyBadge, StatusBadge } from "./stream-badges";
 
-export function StreamThumb({ title, url }: { title: string; url: string | null }) {
-  if (url) {
-    // eslint-disable-next-line @next/next/no-img-element -- user-uploaded thumbnails (module 4)
-    return <img src={url} alt="" className="aspect-video w-28 shrink-0 rounded-md object-cover sm:w-36" />;
-  }
+export function StreamThumb({ title, url, className }: { title: string; url: string | null; className?: string }) {
   return (
-    <div
-      aria-hidden
-      className="flex aspect-video w-28 shrink-0 items-center justify-center rounded-md bg-gradient-to-br from-neutral-800 to-neutral-600 text-lg font-semibold text-white/80 sm:w-36"
-    >
-      {title.trim().charAt(0).toUpperCase() || "•"}
+    <div className={cn("relative aspect-video w-28 shrink-0 overflow-hidden rounded-xl ring-1 ring-black/5 sm:w-36", className)}>
+      {url ? (
+        // eslint-disable-next-line @next/next/no-img-element -- user-uploaded thumbnails (module 4)
+        <img
+          src={url}
+          alt=""
+          className="size-full object-cover transition-transform duration-500 group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+        />
+      ) : (
+        // Branded fallback: the ember gradient from the logo, with the title's first letter.
+        <div
+          aria-hidden
+          className="flex size-full items-center justify-center bg-neutral-950 bg-[radial-gradient(90%_120%_at_20%_100%,oklch(0.63_0.24_29/0.9),transparent_60%),radial-gradient(80%_100%_at_90%_10%,oklch(0.8_0.15_70/0.7),transparent_60%)] font-serif text-3xl text-white/90 italic transition-transform duration-500 group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+        >
+          {title.trim().charAt(0).toUpperCase() || "•"}
+        </div>
+      )}
     </div>
   );
 }
@@ -32,11 +41,11 @@ export function StreamRow({ stream, now }: { stream: StreamListItem; now: Date }
     <li>
       <Link
         href={`/streams/${stream.id}`}
-        className="flex items-center gap-4 rounded-lg p-3 transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+        className="group flex items-center gap-4 rounded-xl p-3 transition-colors hover:bg-accent/70 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
       >
         <StreamThumb title={stream.title} url={stream.thumbnailUrl} />
         <div className="grid min-w-0 flex-1 gap-1.5">
-          <p className="truncate font-medium">{stream.title}</p>
+          <p className="truncate font-medium transition-colors group-hover:text-live">{stream.title}</p>
           <div className="flex flex-wrap items-center gap-1.5">
             <StatusBadge status={stream.status} disabled={stream.disabled} />
             <PrivacyBadge privacy={stream.privacy} />

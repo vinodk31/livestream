@@ -9,6 +9,7 @@ import { CopyField } from "@/components/streams/copy-field";
 import { DangerZone } from "@/components/streams/danger-zone";
 import { PrivacyBadge, StatusBadge } from "@/components/streams/stream-badges";
 import { StreamForm } from "@/components/streams/stream-form";
+import { StreamThumb } from "@/components/streams/stream-row";
 import { ThumbnailEditor } from "@/components/streams/thumbnail-editor";
 import { formatCount, formatDuration, formatRelative } from "@/lib/format";
 import { requireUser } from "@/server/auth/session";
@@ -48,7 +49,11 @@ export default async function StreamDetailsPage({ params, searchParams }: PagePr
     isRecordingConfigured() ? listRecordings(stream.id) : Promise.resolve([]),
     listGuests(stream.id, user.id),
     isOwner ? listCohosts(stream.id, user.id) : Promise.resolve([]),
-    getDb().select({ name: users.name, plan: users.plan }).from(users).where(eq(users.id, stream.hostId)).then((r) => r[0]),
+    getDb()
+      .select({ name: users.name, plan: users.plan })
+      .from(users)
+      .where(eq(users.id, stream.hostId))
+      .then((r) => r[0]),
     isOwner
       ? Promise.resolve(undefined)
       : getDb()
@@ -61,12 +66,12 @@ export default async function StreamDetailsPage({ params, searchParams }: PagePr
 
   return (
     <div className="grid gap-6">
-      <Button variant="ghost" size="sm" asChild className="w-fit">
-        <Link href="/streams">
-          <ArrowLeft aria-hidden /> My Streams
-        </Link>
-      </Button>
-
+      <Link
+        href="/streams"
+        className="inline-flex w-fit items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+      >
+        <ArrowLeft className="size-4" aria-hidden /> My Streams
+      </Link>
       {sp.created === "1" && (
         <Alert variant="success">
           <CircleCheck />
@@ -97,9 +102,10 @@ export default async function StreamDetailsPage({ params, searchParams }: PagePr
         </Alert>
       )}
 
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="grid gap-2">
-          <h1 className="text-2xl font-semibold tracking-tight break-words">{stream.title}</h1>
+      <div className="il-enter flex flex-wrap items-center gap-5">
+        <StreamThumb title={stream.title} url={stream.thumbnailUrl} className="hidden w-40 shadow-lg shadow-black/10 sm:block" />
+        <div className="grid min-w-0 flex-1 gap-2">
+          <h1 className="text-3xl font-semibold tracking-tight break-words sm:text-4xl">{stream.title}</h1>
           <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
             <StatusBadge status={stream.status} disabled={stream.disabledAt != null} />
             <PrivacyBadge privacy={stream.privacy} />
@@ -112,14 +118,14 @@ export default async function StreamDetailsPage({ params, searchParams }: PagePr
             </span>
           </div>
         </div>
-        <Button variant="live" asChild>
+        <Button variant="live" size="lg" asChild className="rounded-full px-6">
           <Link href={`/studio/${stream.id}`}>
             <Radio aria-hidden /> {stream.status === "live" ? "Open studio" : "Go live"}
           </Link>
         </Button>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="il-enter grid gap-6 lg:grid-cols-3" style={{ "--i": 1 } as React.CSSProperties}>
         <div className="grid gap-6 lg:col-span-2">
           <Card>
             <CardHeader>
@@ -136,7 +142,7 @@ export default async function StreamDetailsPage({ params, searchParams }: PagePr
               <CopyField value={url} label="Viewer link" />
               <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-start">
                 <div
-                  className="size-40 shrink-0 rounded-lg border bg-white p-1 [&>svg]:size-full"
+                  className="size-40 shrink-0 rounded-2xl border bg-white p-2 shadow-sm [&>svg]:size-full"
                   role="img"
                   aria-label={`QR code for ${url}`}
                   dangerouslySetInnerHTML={{ __html: svg }}
@@ -166,7 +172,8 @@ export default async function StreamDetailsPage({ params, searchParams }: PagePr
             <CardHeader>
               <CardTitle>Guests</CardTitle>
               <CardDescription>
-                Invite people with a personal link. They&apos;ll get a &ldquo;we&apos;re live&rdquo; email when the broadcast starts.
+                Invite people with a personal link. They&apos;ll get a &ldquo;we&apos;re live&rdquo; email when the broadcast
+                starts.
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -206,28 +213,28 @@ export default async function StreamDetailsPage({ params, searchParams }: PagePr
           </Card>
 
           {isOwner && (
-          <Card>
-            <CardHeader>
-              <CardTitle>Details</CardTitle>
-              <CardDescription>Changes apply immediately, even while live.</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <StreamForm
-                mode="edit"
-                action={updateStreamAction.bind(null, stream.id)}
-                defaults={{
-                  title: stream.title,
-                  description: stream.description ?? "",
-                  privacy: stream.privacy,
-                  chatEnabled: stream.chatEnabled,
-                  recordingEnabled: stream.recordingEnabled,
-                  hasPasscode: stream.passcodeHash != null,
-                  scheduledAt: stream.scheduledAt?.toISOString() ?? null,
-                  scheduledDurationMin: stream.scheduledDurationMin,
-                }}
-              />
-            </CardContent>
-          </Card>
+            <Card>
+              <CardHeader>
+                <CardTitle>Details</CardTitle>
+                <CardDescription>Changes apply immediately, even while live.</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <StreamForm
+                  mode="edit"
+                  action={updateStreamAction.bind(null, stream.id)}
+                  defaults={{
+                    title: stream.title,
+                    description: stream.description ?? "",
+                    privacy: stream.privacy,
+                    chatEnabled: stream.chatEnabled,
+                    recordingEnabled: stream.recordingEnabled,
+                    hasPasscode: stream.passcodeHash != null,
+                    scheduledAt: stream.scheduledAt?.toISOString() ?? null,
+                    scheduledDurationMin: stream.scheduledDurationMin,
+                  }}
+                />
+              </CardContent>
+            </Card>
           )}
         </div>
 
@@ -272,7 +279,7 @@ export default async function StreamDetailsPage({ params, searchParams }: PagePr
               <CardDescription>All broadcasts of this stream.</CardDescription>
             </CardHeader>
             <CardContent>
-              <dl className="grid grid-cols-2 gap-4 text-sm">
+              <dl className="grid grid-cols-2 gap-3 text-sm [&>div]:rounded-xl [&>div]:bg-muted/60 [&>div]:p-3">
                 <div>
                   <dt className="text-muted-foreground">Views</dt>
                   <dd className="text-xl font-semibold tabular-nums">{formatCount(stats.views)}</dd>

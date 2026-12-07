@@ -5,6 +5,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
+import { EmptyState } from "@/components/app/empty-state";
 import { StreamRow } from "@/components/streams/stream-row";
 import { formatCount, formatDuration } from "@/lib/format";
 import { PLANS } from "@/lib/plans";
@@ -19,10 +20,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
   const [user, params] = await Promise.all([requireUser("/dashboard"), searchParams]);
   await sweepHostStale(user.id, { ip: null, userAgent: null });
   const now = new Date();
-  const [stats, recent] = await Promise.all([
-    getDashboardStats(user.id, now),
-    listStreams(user.id, { pageSize: 5 }),
-  ]);
+  const [stats, recent] = await Promise.all([getDashboardStats(user.id, now), listStreams(user.id, { pageSize: 5 })]);
   const plan = PLANS[user.plan];
   const hoursUsed = stats.streamedSecondsThisMonth / 3600;
   const hasEverGoneLive = recent.items.some((s) => s.lastLiveAt != null);
@@ -43,22 +41,43 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
         </Alert>
       )}
 
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">
-            {params.welcome === "1" ? "Welcome" : "Welcome back"}, {user.name.split(" ")[0]}
-          </h1>
-          <p className="text-muted-foreground">Here&apos;s how your streams are doing.</p>
+      {/* A small dark "hero", like the landing page, to welcome the host. */}
+      <section className="il-enter relative isolate overflow-hidden rounded-3xl bg-neutral-950 px-6 py-8 text-white shadow-xl shadow-black/10 sm:px-10 sm:py-10">
+        <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
+          <div className="absolute -top-24 -left-16 size-80 rounded-full bg-live/35 blur-3xl" />
+          <div className="absolute -right-10 -bottom-28 size-80 rounded-full bg-amber-500/25 blur-3xl" />
+          <div className="il-grid absolute inset-0 opacity-70" />
         </div>
-        <Button asChild>
-          <Link href="/streams/new">
-            <Plus aria-hidden /> New stream
-          </Link>
-        </Button>
-      </div>
+        <div className="flex flex-wrap items-end justify-between gap-6">
+          <div className="grid gap-2">
+            <p className="text-xs font-semibold tracking-[0.2em] text-amber-300/90 uppercase">Your dashboard</p>
+            <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
+              {params.welcome === "1" ? "Welcome" : "Welcome back"},{" "}
+              <span className="il-text-gradient font-serif font-normal italic">{user.name.split(" ")[0]}</span>
+            </h1>
+            <p className="max-w-md text-white/70">
+              {stats.liveNow > 0
+                ? "You're live right now. Your guests are watching."
+                : "Who are you bringing together next? Create a stream and share one link."}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button asChild size="lg" className="rounded-full bg-white text-neutral-950 hover:bg-white/90">
+              <Link href="/streams/new">
+                <Plus aria-hidden /> New stream
+              </Link>
+            </Button>
+            {stats.totalStreams > 0 && (
+              <Button asChild size="lg" variant="ghost" className="rounded-full text-white/85 hover:bg-white/10 hover:text-white">
+                <Link href="/streams">My streams</Link>
+              </Button>
+            )}
+          </div>
+        </div>
+      </section>
 
       {showChecklist && (
-        <Card>
+        <Card className="il-enter" style={{ "--i": 1 } as React.CSSProperties}>
           <CardHeader>
             <CardTitle>Get started</CardTitle>
             <CardDescription>Three steps to your first live stream.</CardDescription>
@@ -66,11 +85,20 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
           <CardContent>
             <ol className="grid gap-3 sm:grid-cols-3">
               {steps.map((step, i) => (
-                <li key={step.label} className={cn("flex gap-3 rounded-lg border p-3", step.done && "bg-muted/50")}>
+                <li
+                  key={step.label}
+                  className={cn(
+                    "flex gap-3 rounded-xl border p-3.5",
+                    step.done ? "bg-muted/60" : i === steps.findIndex((s) => !s.done) && "border-live/30 bg-live/[0.04]",
+                  )}
+                >
                   <span
                     className={cn(
-                      "flex size-6 shrink-0 items-center justify-center rounded-full border text-xs font-medium",
-                      step.done && "border-success bg-success text-white",
+                      "flex size-7 shrink-0 items-center justify-center rounded-full border text-xs font-semibold",
+                      step.done
+                        ? "border-success bg-success text-white"
+                        : i === steps.findIndex((s) => !s.done) &&
+                            "border-transparent bg-gradient-to-br from-live to-amber-500 text-white",
                     )}
                     aria-hidden
                   >
@@ -90,14 +118,24 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
         </Card>
       )}
 
-      <section aria-label="Last 30 days" className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard icon={Radio} label="Live now" value={String(stats.liveNow)} hint={`${stats.totalStreams} streams total`} live={stats.liveNow > 0} />
+      <section
+        aria-label="Last 30 days"
+        className="il-enter grid grid-cols-2 gap-4 lg:grid-cols-4"
+        style={{ "--i": 2 } as React.CSSProperties}
+      >
+        <StatCard
+          icon={Radio}
+          label="Live now"
+          value={String(stats.liveNow)}
+          hint={`${stats.totalStreams} streams total`}
+          live={stats.liveNow > 0}
+        />
         <StatCard icon={Eye} label="Views" value={formatCount(stats.views30d)} hint="Last 30 days" />
         <StatCard icon={Clock} label="Watch time" value={formatDuration(stats.watchSeconds30d)} hint="Last 30 days" />
         <StatCard icon={Users} label="Peak viewers" value={formatCount(stats.peakViewers30d)} hint="Last 30 days" />
       </section>
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="il-enter grid gap-6 lg:grid-cols-3" style={{ "--i": 3 } as React.CSSProperties}>
         <Card className="lg:col-span-2">
           <CardHeader>
             <CardTitle>Recent streams</CardTitle>
@@ -120,18 +158,18 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
                 ))}
               </ul>
             ) : (
-              <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed px-6 py-10 text-center">
-                <Radio className="size-6 text-muted-foreground" aria-hidden />
-                <div>
-                  <p className="font-medium">No streams yet</p>
-                  <p className="text-sm text-muted-foreground">Create a stream to get a shareable link.</p>
-                </div>
-                <Button asChild size="sm">
-                  <Link href="/streams/new">
-                    <Plus aria-hidden /> Create stream
-                  </Link>
-                </Button>
-              </div>
+              <EmptyState
+                icon={Radio}
+                title="Your first stream awaits"
+                description="Create a stream to get a link you can share with family and friends."
+                action={
+                  <Button asChild size="sm" variant="live" className="rounded-full">
+                    <Link href="/streams/new">
+                      <Plus aria-hidden /> Create stream
+                    </Link>
+                  </Button>
+                }
+              />
             )}
           </CardContent>
         </Card>
@@ -185,15 +223,17 @@ function StatCard({
   live?: boolean;
 }) {
   return (
-    <Card className="gap-2 py-5">
+    <Card className="gap-3 py-5 transition-transform duration-300 hover:-translate-y-0.5 motion-reduce:hover:translate-y-0">
       <CardHeader className="px-5">
-        <CardDescription className="flex items-center gap-2">
-          <Icon className={cn("size-4", live && "text-live")} aria-hidden />
+        <CardDescription className="flex items-center gap-2.5">
+          <span className={cn("grid size-8 place-items-center rounded-lg", live ? "bg-live text-white" : "bg-live/10 text-live")}>
+            <Icon className="size-4" aria-hidden />
+          </span>
           {label}
         </CardDescription>
       </CardHeader>
       <CardContent className="px-5">
-        <p className={cn("text-2xl font-semibold tabular-nums", live && "text-live")}>{value}</p>
+        <p className={cn("text-3xl font-semibold tracking-tight tabular-nums", live && "text-live")}>{value}</p>
         <p className="text-xs text-muted-foreground">{hint}</p>
       </CardContent>
     </Card>

@@ -32,6 +32,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import { LogoMark } from "@/components/logo";
 import { ChatPanel } from "./chat-panel";
 
 type Phase = "setup" | "connecting" | "live" | "ended";
@@ -51,7 +52,10 @@ export type StudioProps = {
 type ApiError = { error: string; message?: string };
 
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, { ...init, headers: { "Content-Type": "application/json", ...init?.headers } });
+  const res = await fetch(url, {
+    ...init,
+    headers: { "Content-Type": "application/json", ...init?.headers },
+  });
   const body = (await res.json().catch(() => ({}))) as T & ApiError;
   if (!res.ok) throw new Error(body.message ?? "Something went wrong. Please try again.");
   return body;
@@ -124,7 +128,10 @@ export function Studio(props: StudioProps) {
       try {
         created = (await createLocalTracks({
           audio: { echoCancellation: true, noiseSuppression: true },
-          video: { facingMode: "user", resolution: VideoPresets.h720.resolution },
+          video: {
+            facingMode: "user",
+            resolution: VideoPresets.h720.resolution,
+          },
         })) as (LocalVideoTrack | LocalAudioTrack)[];
         if (cancelled) {
           created.forEach((t) => t.stop());
@@ -176,8 +183,15 @@ export function Studio(props: StudioProps) {
     };
     window.addEventListener("beforeunload", warn);
     let lock: { release(): Promise<void> } | null = null;
-    const nav = navigator as Navigator & { wakeLock?: { request(type: "screen"): Promise<{ release(): Promise<void> }> } };
-    nav.wakeLock?.request("screen").then((l) => (lock = l)).catch(() => {});
+    const nav = navigator as Navigator & {
+      wakeLock?: {
+        request(type: "screen"): Promise<{ release(): Promise<void> }>;
+      };
+    };
+    nav.wakeLock
+      ?.request("screen")
+      .then((l) => (lock = l))
+      .catch(() => {});
     return () => {
       window.removeEventListener("beforeunload", warn);
       lock?.release().catch(() => {});
@@ -201,8 +215,7 @@ export function Studio(props: StudioProps) {
     const beat = async () => {
       try {
         const res = await api<
-          | { live: true; viewers: number; peakViewers: number }
-          | { live: false; reason: "ended" | "quota_exceeded" }
+          { live: true; viewers: number; peakViewers: number } | { live: false; reason: "ended" | "quota_exceeded" }
         >(`/api/streams/${streamId}/heartbeat`, { method: "POST" });
         if (stopped) return;
         if (res.live) {
@@ -241,10 +254,15 @@ export function Studio(props: StudioProps) {
     setPhase("connecting");
     endingRef.current = false;
     try {
-      const conn = await api<{ wsUrl: string; token: string; startedAt: string; resumed: boolean }>(
-        `/api/streams/${streamId}/broadcast`,
-        { method: "POST", body: JSON.stringify({ source: mode === "obs" ? "obs" : "browser" }) },
-      );
+      const conn = await api<{
+        wsUrl: string;
+        token: string;
+        startedAt: string;
+        resumed: boolean;
+      }>(`/api/streams/${streamId}/broadcast`, {
+        method: "POST",
+        body: JSON.stringify({ source: mode === "obs" ? "obs" : "browser" }),
+      });
       const r = new Room({
         adaptiveStream: false,
         dynacast: true,
@@ -266,8 +284,14 @@ export function Studio(props: StudioProps) {
       await r.connect(conn.wsUrl, conn.token);
       roomRef.current = r;
       if (mode === "camera") {
-        if (videoTrack) await r.localParticipant.publishTrack(videoTrack, { source: Track.Source.Camera });
-        if (audioTrack) await r.localParticipant.publishTrack(audioTrack, { source: Track.Source.Microphone });
+        if (videoTrack)
+          await r.localParticipant.publishTrack(videoTrack, {
+            source: Track.Source.Camera,
+          });
+        if (audioTrack)
+          await r.localParticipant.publishTrack(audioTrack, {
+            source: Track.Source.Microphone,
+          });
       }
       setRoom(r);
       setStartedAt(new Date(conn.startedAt).getTime());
@@ -310,17 +334,27 @@ export function Studio(props: StudioProps) {
 
   async function chooseCamera(id: string) {
     setCameraId(id);
-    await videoTrack?.restartTrack({ deviceId: id, resolution: VideoPresets.h720.resolution });
+    await videoTrack?.restartTrack({
+      deviceId: id,
+      resolution: VideoPresets.h720.resolution,
+    });
   }
 
   async function chooseMic(id: string) {
     setMicId(id);
-    await audioTrack?.restartTrack({ deviceId: id, echoCancellation: true, noiseSuppression: true });
+    await audioTrack?.restartTrack({
+      deviceId: id,
+      echoCancellation: true,
+      noiseSuppression: true,
+    });
   }
 
   async function flipCamera() {
     const next = facing === "user" ? "environment" : "user";
-    await videoTrack?.restartTrack({ facingMode: next, resolution: VideoPresets.h720.resolution });
+    await videoTrack?.restartTrack({
+      facingMode: next,
+      resolution: VideoPresets.h720.resolution,
+    });
     setFacing(next);
   }
 
@@ -328,7 +362,9 @@ export function Studio(props: StudioProps) {
     const r = roomRef.current;
     if (!r) return;
     try {
-      const pub = await r.localParticipant.setScreenShareEnabled(!sharing, { audio: true });
+      const pub = await r.localParticipant.setScreenShareEnabled(!sharing, {
+        audio: true,
+      });
       const on = !sharing;
       setSharing(on);
       if (on && pub?.track) {
@@ -344,7 +380,12 @@ export function Studio(props: StudioProps) {
     setObsLoading(true);
     setError(null);
     try {
-      setObs(await api(`/api/streams/${streamId}/obs`, { method: "POST", body: JSON.stringify({ regenerate }) }));
+      setObs(
+        await api(`/api/streams/${streamId}/obs`, {
+          method: "POST",
+          body: JSON.stringify({ regenerate }),
+        }),
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't load OBS settings.");
     } finally {
@@ -362,28 +403,38 @@ export function Studio(props: StudioProps) {
   const showPreview = mode === "camera" ? !!videoTrack : !!obsTrack;
 
   return (
-    <div className="grid gap-4">
+    // The studio is a dark "stage" inside the light app, like the landing page hero.
+    <div className="dark relative isolate -mx-4 -my-8 grid gap-5 overflow-hidden bg-neutral-950 px-4 py-6 text-foreground sm:mx-0 sm:my-0 sm:rounded-3xl sm:p-6 sm:shadow-2xl sm:shadow-black/20">
+      <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
+        <div className="il-aurora -top-32 -left-24 size-[420px] bg-live/20" />
+        <div className="il-aurora -right-32 -bottom-40 size-[420px] bg-amber-500/10 [animation-delay:-10s]" />
+      </div>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
-          <Button variant="ghost" size="icon" asChild>
+          <Button variant="ghost" size="icon" asChild className="rounded-full">
             <Link href={`/streams/${streamId}`} aria-label="Back to stream details">
               <ArrowLeft />
             </Link>
           </Button>
           <div className="min-w-0">
             <h1 className="truncate text-lg font-semibold">{title}</h1>
-            <p className="text-xs text-muted-foreground">Studio</p>
+            <p className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+              <LogoMark className="size-3.5" /> Studio
+            </p>
           </div>
         </div>
         {live && (
           <div className="flex items-center gap-3 text-sm" aria-live="polite">
-            <span className="inline-flex items-center gap-1.5 rounded bg-live px-2 py-1 text-xs font-bold text-white">
-              <span className="size-1.5 animate-pulse rounded-full bg-white" aria-hidden /> LIVE
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-live px-2.5 py-1 text-xs font-bold text-white shadow-lg shadow-live/30">
+              <span className="size-1.5 rounded-full bg-white motion-safe:animate-pulse" aria-hidden /> LIVE
             </span>
-            <span className="inline-flex items-center gap-1 tabular-nums" title="Time live">
+            <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 tabular-nums" title="Time live">
               <Timer className="size-4" aria-hidden /> {startedAt ? formatElapsed(now - startedAt) : "0:00"}
             </span>
-            <span className="inline-flex items-center gap-1 tabular-nums" title={`Peak: ${peak}`}>
+            <span
+              className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 tabular-nums"
+              title={`Peak: ${peak}`}
+            >
               <Eye className="size-4" aria-hidden /> {viewers} watching
             </span>
           </div>
@@ -409,7 +460,11 @@ export function Studio(props: StudioProps) {
       <div className={cn("grid gap-4", chatEnabled && "lg:grid-cols-[1fr_320px]")}>
         <div className="grid content-start gap-4">
           {phase === "setup" && (
-            <div role="tablist" aria-label="How are you streaming?" className="flex w-fit gap-1 rounded-lg bg-muted p-1 text-sm">
+            <div
+              role="tablist"
+              aria-label="How are you streaming?"
+              className="flex w-fit gap-1 rounded-full border border-white/10 bg-white/5 p-1 text-sm"
+            >
               {(["camera", "obs"] as const).map((m) => (
                 <button
                   key={m}
@@ -417,8 +472,8 @@ export function Studio(props: StudioProps) {
                   aria-selected={mode === m}
                   onClick={() => setMode(m)}
                   className={cn(
-                    "rounded-md px-3 py-1.5",
-                    mode === m ? "bg-background font-medium shadow-xs" : "text-muted-foreground hover:text-foreground",
+                    "rounded-full px-4 py-1.5 transition-colors",
+                    mode === m ? "bg-white font-medium text-neutral-950 shadow-sm" : "text-white/60 hover:text-white",
                   )}
                 >
                   {m === "camera" ? "Camera & mic" : "OBS / encoder"}
@@ -427,52 +482,81 @@ export function Studio(props: StudioProps) {
             </div>
           )}
 
-          <div className="relative flex aspect-video items-center justify-center overflow-hidden rounded-xl bg-neutral-900 text-white">
-            <video
-              ref={videoEl}
-              autoPlay
-              playsInline
-              muted
+          <div className="relative isolate">
+            <div className={cn("il-stage-glow", live ? "opacity-100" : "opacity-40")} aria-hidden />
+            <div
               className={cn(
-                "absolute inset-0 size-full object-contain",
-                mode === "camera" && facing === "user" && "-scale-x-100",
-                (!showPreview || (mode === "camera" && !camOn)) && "invisible",
+                "relative flex aspect-video items-center justify-center overflow-hidden rounded-2xl bg-neutral-900 text-white shadow-2xl ring-1 shadow-black/50 transition-shadow",
+                live ? "ring-live/60" : "ring-white/10",
               )}
-            />
-            {phase === "ended" ? (
-              <div className="relative grid justify-items-center gap-2 px-6 text-center">
-                <Check className="size-8" aria-hidden />
-                <p className="font-medium">Broadcast ended</p>
-                <Button variant="secondary" size="sm" onClick={() => window.location.reload()}>
-                  Set up another broadcast
-                </Button>
-              </div>
-            ) : mode === "camera" ? (
-              mediaError ? (
-                <p className="relative max-w-sm px-6 text-center text-sm">{mediaError}</p>
-              ) : !videoTrack ? (
-                <Loader2 className="relative size-6 animate-spin" aria-label="Starting camera" />
-              ) : !camOn ? (
-                <p className="relative text-sm text-white/70">Camera is off</p>
-              ) : null
-            ) : !obsTrack ? (
-              <p className="relative max-w-sm px-6 text-center text-sm text-white/80">
-                {live
-                  ? "Waiting for video from OBS… Click Start Streaming in OBS."
-                  : "Your OBS video will show here once you start the broadcast and start streaming in OBS."}
-              </p>
-            ) : null}
-            {live && sharing && (
-              <span className="absolute top-3 left-3 rounded bg-black/60 px-2 py-1 text-xs">Sharing your screen</span>
-            )}
+            >
+              <video
+                ref={videoEl}
+                autoPlay
+                playsInline
+                muted
+                className={cn(
+                  "absolute inset-0 size-full object-contain",
+                  mode === "camera" && facing === "user" && "-scale-x-100",
+                  (!showPreview || (mode === "camera" && !camOn)) && "invisible",
+                )}
+              />
+              {phase === "ended" ? (
+                <div className="relative grid justify-items-center gap-3 px-6 text-center">
+                  <div className="grid size-14 place-items-center rounded-full bg-gradient-to-br from-live to-amber-500 shadow-lg shadow-live/30">
+                    <Check className="size-7" aria-hidden />
+                  </div>
+                  <p className="font-serif text-3xl italic">That&apos;s a wrap</p>
+                  <p className="text-sm text-white/60">Your broadcast has ended.</p>
+                  <Button
+                    size="sm"
+                    onClick={() => window.location.reload()}
+                    className="rounded-full bg-white text-neutral-950 hover:bg-white/90"
+                  >
+                    Set up another broadcast
+                  </Button>
+                </div>
+              ) : mode === "camera" ? (
+                mediaError ? (
+                  <p className="relative max-w-sm px-6 text-center text-sm">{mediaError}</p>
+                ) : !videoTrack ? (
+                  <Loader2 className="relative size-6 animate-spin" aria-label="Starting camera" />
+                ) : !camOn ? (
+                  <p className="relative text-sm text-white/70">Camera is off</p>
+                ) : null
+              ) : !obsTrack ? (
+                <p className="relative max-w-sm px-6 text-center text-sm text-white/80">
+                  {live
+                    ? "Waiting for video from OBS… Click Start Streaming in OBS."
+                    : "Your OBS video will show here once you start the broadcast and start streaming in OBS."}
+                </p>
+              ) : null}
+              {live && sharing && (
+                <span className="absolute top-3 left-3 rounded-full bg-black/60 px-2.5 py-1 text-xs backdrop-blur">
+                  Sharing your screen
+                </span>
+              )}
+            </div>
           </div>
 
           {mode === "camera" && phase !== "ended" && (
-            <div className="flex flex-wrap items-center gap-2">
-              <Button variant={micOn ? "outline" : "destructive"} size="sm" onClick={toggleMic} disabled={!audioTrack} aria-pressed={!micOn}>
+            <div className="flex flex-wrap items-center gap-2 [&_button]:rounded-full [&_select]:rounded-full">
+              <Button
+                variant={micOn ? "outline" : "destructive"}
+                size="sm"
+                onClick={toggleMic}
+                disabled={!audioTrack}
+                aria-pressed={!micOn}
+              >
                 {micOn ? <Mic aria-hidden /> : <MicOff aria-hidden />} {micOn ? "Mute" : "Unmute"}
               </Button>
-              <Button variant={camOn ? "outline" : "destructive"} size="sm" onClick={toggleCam} disabled={!videoTrack} aria-pressed={!camOn}>
+              <Button
+                variant={camOn ? "outline" : "destructive"}
+                size="sm"
+                onClick={toggleCam}
+                disabled={!videoTrack}
+                aria-pressed={!camOn}
+              >
                 {camOn ? <Camera aria-hidden /> : <CameraOff aria-hidden />} {camOn ? "Stop video" : "Start video"}
               </Button>
               <Button variant="outline" size="sm" onClick={flipCamera} disabled={!videoTrack} className="sm:hidden">
@@ -524,7 +608,7 @@ export function Studio(props: StudioProps) {
           )}
 
           {mode === "obs" && phase !== "ended" && (
-            <div className="grid gap-3 rounded-xl border bg-card p-4 text-sm">
+            <div className="grid gap-3 rounded-2xl border border-white/10 bg-white/[0.04] p-4 text-sm backdrop-blur">
               {!obs ? (
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <p className="text-muted-foreground">Stream from OBS, vMix or a hardware encoder over RTMP.</p>
@@ -537,7 +621,7 @@ export function Studio(props: StudioProps) {
                   <ol className="list-decimal space-y-1 pl-5 text-muted-foreground">
                     <li>In OBS, open Settings → Stream and choose Service: Custom.</li>
                     <li>Paste the server and stream key below, then click OK.</li>
-                    <li>Click Start broadcast here, then Start Streaming in OBS.</li>
+                    <li>Click Go live here, then Start Streaming in OBS.</li>
                   </ol>
                   <ObsField label="Server" value={obs.url} onCopy={() => copy("server", obs.url)} copied={copied === "server"} />
                   <ObsField
@@ -566,18 +650,19 @@ export function Studio(props: StudioProps) {
           {phase !== "ended" && (
             <div className="flex flex-wrap items-center gap-3">
               {live ? (
-                <Button variant="destructive" onClick={endLive}>
+                <Button variant="destructive" onClick={endLive} className="h-11 rounded-full px-6">
                   End broadcast
                 </Button>
               ) : (
                 <Button
                   variant="live"
                   size="lg"
+                  className="h-12 rounded-full px-8 text-base shadow-lg shadow-live/30 hover:shadow-xl hover:shadow-live/40"
                   onClick={goLive}
                   disabled={!canGoLive || phase === "connecting" || (mode === "camera" && !videoTrack && !audioTrack)}
                 >
                   {phase === "connecting" ? <Loader2 className="animate-spin" aria-hidden /> : <Radio aria-hidden />}
-                  {phase === "connecting" ? "Going live…" : "Start broadcast"}
+                  {phase === "connecting" ? "Going live…" : "Go live"}
                 </Button>
               )}
               <p className="text-xs text-muted-foreground">
@@ -599,7 +684,14 @@ export function Studio(props: StudioProps) {
         </div>
 
         {chatEnabled && (
-          <ChatPanel room={room} canSend={live} selfName={hostName} isHost className="h-[420px] lg:h-auto lg:max-h-[640px]" />
+          <ChatPanel
+            room={room}
+            canSend={live}
+            selfName={hostName}
+            isHost
+            dark
+            className="h-[420px] lg:h-auto lg:max-h-[640px]"
+          />
         )}
       </div>
     </div>
