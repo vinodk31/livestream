@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
-import { Logo } from "@/components/logo";
+import Link from "next/link";
+import { Logo, LogoMark } from "@/components/logo";
 import { InviteOnlyGate, PasscodeGate } from "@/components/live/passcode-gate";
 import { googleCalendarUrl } from "@/lib/calendar";
 import { getDb } from "@/server/db";
@@ -50,7 +51,8 @@ export default async function WatchPage({ params }: PageProps<"/watch/[slug]">) 
   });
   const replay = unlocked && stream.status === "ended" ? await getLatestReplay(stream.id).catch(() => null) : null;
   const guestName = inviteId
-    ? ((await getDb().select({ name: streamInvites.name }).from(streamInvites).where(eq(streamInvites.id, inviteId)))[0]?.name ?? null)
+    ? ((await getDb().select({ name: streamInvites.name }).from(streamInvites).where(eq(streamInvites.id, inviteId)))[0]?.name ??
+      null)
     : null;
   const schedule =
     unlocked && stream.scheduledAt
@@ -68,11 +70,16 @@ export default async function WatchPage({ params }: PageProps<"/watch/[slug]">) 
       : null;
 
   return (
-    <div className="flex min-h-svh flex-col bg-neutral-950 text-white">
-      <header className="flex h-14 items-center px-4">
+    <div className="relative isolate flex min-h-svh flex-col overflow-hidden bg-neutral-950 text-white">
+      <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
+        <div className="il-aurora -top-40 left-[10%] size-[520px] bg-live/25" />
+        <div className="il-aurora top-[30%] -right-40 size-[460px] bg-amber-500/15 [animation-delay:-8s]" />
+        <div className="il-grid absolute inset-0 opacity-60" />
+      </div>
+      <header className="mx-auto flex h-16 w-full max-w-6xl items-center px-4">
         <Logo className="text-white" />
       </header>
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-10">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-2 pb-12">
         {unlocked ? (
           <>
             <PlayerLoader
@@ -82,23 +89,42 @@ export default async function WatchPage({ params }: PageProps<"/watch/[slug]">) 
               hostName={stream.hostName}
               thumbnailUrl={stream.thumbnailUrl}
               chatEnabled={stream.chatEnabled}
-              replay={replay ? { url: replay.url, recordedAt: replay.recordedAt.toISOString() } : null}
+              replay={
+                replay
+                  ? {
+                      url: replay.url,
+                      recordedAt: replay.recordedAt.toISOString(),
+                    }
+                  : null
+              }
               guestName={guestName}
               schedule={schedule}
             />
             {stream.description && (
-              <p className="mt-4 max-w-3xl text-sm whitespace-pre-line text-white/80">{stream.description}</p>
+              <p className="mt-4 max-w-3xl rounded-2xl border border-white/10 bg-white/[0.04] p-4 text-sm leading-relaxed whitespace-pre-line text-white/80">
+                {stream.description}
+              </p>
             )}
             <div className="mt-6">
               <ReportButton slug={slug} />
             </div>
           </>
+        ) : stream.privacy === "invite" ? (
+          <InviteOnlyGate />
         ) : (
-          <div className="mx-auto max-w-4xl">
-            {stream.privacy === "invite" ? <InviteOnlyGate /> : <PasscodeGate slug={slug} />}
-          </div>
+          <PasscodeGate slug={slug} />
         )}
       </main>
+      <footer className="border-t border-white/10">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-5 text-xs text-white/50">
+          <span className="inline-flex items-center gap-1.5">
+            <LogoMark className="size-4" /> Streamed with HearthLive
+          </span>
+          <Link href="/" className="font-medium text-white/70 underline-offset-4 hover:text-white hover:underline">
+            Host your own stream →
+          </Link>
+        </div>
+      </footer>
     </div>
   );
 }

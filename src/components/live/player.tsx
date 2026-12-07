@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { DisconnectReason, Room, RoomEvent, Track, type RemoteTrack } from "livekit-client";
-import { Eye, Loader2, Maximize, Radio, Volume2, VolumeX } from "lucide-react";
+import { CalendarPlus, Eye, Heart, Loader2, Maximize, Radio, Volume2, VolumeX, WifiOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { ChatPanel } from "./chat-panel";
@@ -39,7 +39,17 @@ function viewerName(): string {
   }
 }
 
-export function Player({ slug, initialStatus, title, hostName, thumbnailUrl, chatEnabled, replay, guestName, schedule }: PlayerProps) {
+export function Player({
+  slug,
+  initialStatus,
+  title,
+  hostName,
+  thumbnailUrl,
+  chatEnabled,
+  replay,
+  guestName,
+  schedule,
+}: PlayerProps) {
   const [status, setStatus] = useState<Status>(initialStatus);
   const [phase, setPhase] = useState<Phase>(initialStatus === "ended" ? "ended" : "waiting");
   const [room, setRoom] = useState<Room | null>(null);
@@ -60,7 +70,6 @@ export function Player({ slug, initialStatus, title, hostName, thumbnailUrl, cha
   const joiningRef = useRef(false);
   const unmountedRef = useRef(false);
 
-
   // ----- Poll status while not watching -----
   useEffect(() => {
     if (phase === "watching" || phase === "joining" || phase === "reconnecting") return;
@@ -68,7 +77,9 @@ export function Player({ slug, initialStatus, title, hostName, thumbnailUrl, cha
     let stopped = false;
     const poll = async () => {
       try {
-        const res = await fetch(`/api/public/watch/${slug}/state`, { cache: "no-store" });
+        const res = await fetch(`/api/public/watch/${slug}/state`, {
+          cache: "no-store",
+        });
         if (!res.ok) return;
         const body = (await res.json()) as { status: Status };
         if (stopped) return;
@@ -262,180 +273,245 @@ export function Player({ slug, initialStatus, title, hostName, thumbnailUrl, cha
     if (!el) return;
     if (document.fullscreenElement) void document.exitFullscreen();
     else if (el.requestFullscreen) void el.requestFullscreen();
-    else (videoEl.current as HTMLVideoElement & { webkitEnterFullscreen?: () => void })?.webkitEnterFullscreen?.();
+    else
+      (
+        videoEl.current as HTMLVideoElement & {
+          webkitEnterFullscreen?: () => void;
+        }
+      )?.webkitEnterFullscreen?.();
   }
 
   const watching = phase === "watching" || phase === "reconnecting";
   const showReplay = !!replay && !watching && phase !== "joining" && (phase === "ended" || status === "ended");
 
+  const heading = (
+    <div className="flex items-start gap-3">
+      <span
+        aria-hidden
+        className="grid size-11 shrink-0 place-items-center rounded-full bg-gradient-to-br from-live to-amber-500 text-base font-bold text-white uppercase shadow-lg shadow-live/20"
+      >
+        {hostName.trim().charAt(0) || "?"}
+      </span>
+      <div className="grid min-w-0 gap-0.5">
+        <h1 className="text-xl font-semibold tracking-tight break-words sm:text-2xl">{title}</h1>
+        <p className="text-sm text-white/60">
+          Hosted by <span className="text-white/85">{hostName}</span>
+          {showReplay && replay && (
+            <>
+              {" "}
+              · Streamed{" "}
+              {new Date(replay.recordedAt).toLocaleDateString(undefined, {
+                dateStyle: "medium",
+              })}
+            </>
+          )}
+        </p>
+      </div>
+    </div>
+  );
+
   if (showReplay) {
     return (
-      <div className="grid gap-4">
-        <div className="relative overflow-hidden rounded-xl bg-black">
-          <video
-            src={replay.url}
-            controls
-            playsInline
-            preload="metadata"
-            poster={thumbnailUrl ?? undefined}
-            className="aspect-video w-full bg-black"
-          />
-          <span className="pointer-events-none absolute top-3 left-3 rounded bg-black/70 px-2 py-1 text-xs font-semibold text-white">
-            REPLAY
-          </span>
+      <div className="grid gap-5">
+        <div className="relative isolate">
+          <div className="il-stage-glow opacity-60" aria-hidden />
+          <div className="relative overflow-hidden rounded-2xl bg-black shadow-2xl ring-1 shadow-black/50 ring-white/10">
+            <video
+              src={replay.url}
+              controls
+              playsInline
+              preload="metadata"
+              poster={thumbnailUrl ?? undefined}
+              className="aspect-video w-full bg-black"
+            />
+            <span className="pointer-events-none absolute top-3 left-3 rounded-full bg-black/70 px-2.5 py-1 text-[11px] font-semibold tracking-wider text-white backdrop-blur">
+              REPLAY
+            </span>
+          </div>
         </div>
-        <div className="grid gap-1">
-          <h1 className="text-xl font-semibold break-words">{title}</h1>
-          <p className="text-sm text-white/60">
-            {hostName} · Streamed {new Date(replay.recordedAt).toLocaleDateString(undefined, { dateStyle: "medium" })}
-          </p>
-          <p className="text-xs text-white/50">This page switches to the live stream automatically if the host goes live again.</p>
-        </div>
+        {heading}
+        <p className="text-xs text-white/50">This page switches to the live stream automatically if the host goes live again.</p>
       </div>
     );
   }
 
+  const waitIcon = (icon: React.ReactNode, ping = false) => (
+    <div className="relative mb-1 grid size-16 place-items-center rounded-full border border-white/15 bg-white/[0.06] backdrop-blur">
+      {ping && <span className="il-ping" aria-hidden />}
+      {icon}
+    </div>
+  );
+
   return (
-    <div className={cn("grid gap-4", chatEnabled && "lg:grid-cols-[1fr_340px]")}>
-      <div className="grid content-start gap-4">
-        <div
-          ref={stageRef}
-          className={cn(
-            "group relative flex items-center justify-center overflow-hidden rounded-xl bg-neutral-900",
-            // Waiting screens (countdown, messages) may need more height than 16:9 on phones.
-            watching && videoTrack ? "aspect-video" : "min-h-56 py-10 sm:aspect-video sm:py-0",
-          )}
-        >
-          {thumbnailUrl && !watching && (
-            // eslint-disable-next-line @next/next/no-img-element -- user-uploaded thumbnail
-            <img src={thumbnailUrl} alt="" className="absolute inset-0 size-full object-cover opacity-30" />
-          )}
-          <video
-            ref={videoEl}
-            autoPlay
-            playsInline
-            muted
-            className={cn("absolute inset-0 size-full bg-black object-contain", !(watching && videoTrack) && "invisible")}
-          />
+    <div className={cn("grid gap-6", chatEnabled && "lg:grid-cols-[1fr_340px]")}>
+      <div className="grid content-start gap-5">
+        <div className="relative isolate">
+          <div className={cn("il-stage-glow", !watching && "opacity-70")} aria-hidden />
+          <div
+            ref={stageRef}
+            className={cn(
+              "group relative flex items-center justify-center overflow-hidden rounded-2xl bg-neutral-900 shadow-2xl ring-1 shadow-black/50 ring-white/10",
+              // Waiting screens (countdown, messages) may need more height than 16:9 on phones.
+              watching && videoTrack ? "aspect-video" : "min-h-72 py-12 sm:aspect-video sm:py-0",
+            )}
+          >
+            {thumbnailUrl && !watching && (
+              // eslint-disable-next-line @next/next/no-img-element -- user-uploaded thumbnail
+              <img src={thumbnailUrl} alt="" className="absolute inset-0 size-full scale-105 object-cover opacity-25 blur-sm" />
+            )}
+            {!watching && (
+              <div
+                aria-hidden
+                className="absolute inset-0 bg-[radial-gradient(80%_70%_at_50%_100%,oklch(0.63_0.24_29/0.25),transparent_70%)]"
+              />
+            )}
+            <video
+              ref={videoEl}
+              autoPlay
+              playsInline
+              muted
+              className={cn("absolute inset-0 size-full bg-black object-contain", !(watching && videoTrack) && "invisible")}
+            />
 
-          {!watching || !videoTrack ? (
-            <div className="relative grid justify-items-center gap-3 px-6 text-center text-white" aria-live="polite">
-              {phase === "joining" ? (
-                <>
-                  <Loader2 className="size-8 animate-spin" aria-hidden />
-                  <p className="font-medium">Joining the stream…</p>
-                </>
-              ) : watching ? (
-                <>
-                  <Loader2 className="size-8 animate-spin" aria-hidden />
-                  <p className="font-medium">Waiting for the host&apos;s video…</p>
-                </>
-              ) : phase === "ended" || status === "ended" ? (
-                <>
-                  <Radio className="size-8" aria-hidden />
-                  <p className="text-lg font-medium">This stream has ended</p>
-                  <p className="text-sm text-white/70">Thanks for watching. This page will update if the host goes live again.</p>
-                </>
-              ) : phase === "full" ? (
-                <>
-                  <Eye className="size-8" aria-hidden />
-                  <p className="text-lg font-medium">This stream is full right now</p>
-                  <p className="text-sm text-white/70">We&apos;ll keep trying. A spot usually opens up soon.</p>
-                </>
-              ) : phase === "error" ? (
-                <>
-                  <p className="text-lg font-medium">Something went wrong</p>
-                  <p className="text-sm text-white/70">{errorMsg}</p>
-                  <Button variant="secondary" size="sm" onClick={() => setPhase("waiting")}>
-                    Try again
-                  </Button>
-                </>
-              ) : (
-                <>
-                  {guestName && <p className="text-sm text-white/80">Welcome, {guestName}!</p>}
-                  {schedule ? (
-                    <>
-                      <p className="text-lg font-medium">Starts</p>
-                      <Countdown startsAt={schedule.startsAt} />
-                      <div className="flex flex-wrap justify-center gap-2 pt-1">
-                        <a
-                          href={schedule.googleUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="rounded-md bg-white/10 px-3 py-1.5 text-xs font-medium hover:bg-white/20"
-                        >
-                          Add to Google Calendar
-                        </a>
-                        <a href={schedule.icsUrl} className="rounded-md bg-white/10 px-3 py-1.5 text-xs font-medium hover:bg-white/20">
-                          Apple / Outlook (.ics)
-                        </a>
-                      </div>
-                    </>
-                  ) : (
-                    <>
-                      <Radio className="size-8" aria-hidden />
-                      <p className="text-lg font-medium">This stream hasn&apos;t started yet</p>
-                    </>
-                  )}
-                  <p className="text-sm text-white/70">Keep this page open. It will start when the host goes live.</p>
-                </>
-              )}
-            </div>
-          ) : null}
-
-          {watching && (
-            <>
-              <div className="absolute top-3 left-3 flex items-center gap-2 text-xs font-semibold text-white">
-                <span className="inline-flex items-center gap-1.5 rounded bg-live px-2 py-1">
-                  <span className="size-1.5 animate-pulse rounded-full bg-white" aria-hidden /> LIVE
-                </span>
-                <span className="inline-flex items-center gap-1 rounded bg-black/60 px-2 py-1" aria-label={`${viewers} watching`}>
-                  <Eye className="size-3.5" aria-hidden /> {viewers}
-                </span>
-                {phase === "reconnecting" && <span className="rounded bg-black/60 px-2 py-1">Reconnecting…</span>}
+            {!watching || !videoTrack ? (
+              <div className="relative grid justify-items-center gap-3 px-6 text-center text-white" aria-live="polite">
+                {phase === "joining" ? (
+                  <>
+                    {waitIcon(<Loader2 className="size-7 animate-spin" aria-hidden />)}
+                    <p className="text-lg font-medium">Joining the stream…</p>
+                  </>
+                ) : watching ? (
+                  <>
+                    {waitIcon(<Loader2 className="size-7 animate-spin" aria-hidden />)}
+                    <p className="text-lg font-medium">Waiting for the host&apos;s video…</p>
+                  </>
+                ) : phase === "ended" || status === "ended" ? (
+                  <>
+                    {waitIcon(<Heart className="size-7 text-amber-300" aria-hidden />)}
+                    <p className="font-serif text-3xl italic sm:text-4xl">Thanks for being there</p>
+                    <p className="max-w-sm text-sm text-white/70">
+                      This stream has ended. This page will update if the host goes live again.
+                    </p>
+                  </>
+                ) : phase === "full" ? (
+                  <>
+                    {waitIcon(<Eye className="size-7" aria-hidden />, true)}
+                    <p className="text-lg font-medium">This stream is full right now</p>
+                    <p className="max-w-sm text-sm text-white/70">We&apos;ll keep trying. A spot usually opens up soon.</p>
+                  </>
+                ) : phase === "error" ? (
+                  <>
+                    {waitIcon(<WifiOff className="size-7" aria-hidden />)}
+                    <p className="text-lg font-medium">Something went wrong</p>
+                    <p className="max-w-sm text-sm text-white/70">{errorMsg}</p>
+                    <Button
+                      size="sm"
+                      onClick={() => setPhase("waiting")}
+                      className="mt-1 rounded-full bg-white text-neutral-950 hover:bg-white/90"
+                    >
+                      Try again
+                    </Button>
+                  </>
+                ) : (
+                  <>
+                    {guestName ? (
+                      <p className="text-xs font-semibold tracking-[0.2em] text-amber-300/90 uppercase">Welcome, {guestName}</p>
+                    ) : (
+                      <p className="text-xs font-semibold tracking-[0.2em] text-amber-300/90 uppercase">
+                        You&apos;re in the right place
+                      </p>
+                    )}
+                    {schedule ? (
+                      <>
+                        <p className="font-serif text-3xl italic sm:text-4xl">Starting soon</p>
+                        <Countdown startsAt={schedule.startsAt} />
+                        <div className="flex flex-wrap justify-center gap-2 pt-1">
+                          <a
+                            href={schedule.googleUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3.5 py-1.5 text-xs font-medium transition-colors hover:bg-white/20"
+                          >
+                            <CalendarPlus className="size-3.5" aria-hidden /> Google Calendar
+                          </a>
+                          <a
+                            href={schedule.icsUrl}
+                            className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3.5 py-1.5 text-xs font-medium transition-colors hover:bg-white/20"
+                          >
+                            <CalendarPlus className="size-3.5" aria-hidden /> Apple / Outlook
+                          </a>
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        {waitIcon(<Radio className="size-7 text-amber-300" aria-hidden />, true)}
+                        <p className="font-serif text-3xl italic sm:text-4xl">Waiting for the host</p>
+                      </>
+                    )}
+                    <p className="max-w-sm text-sm text-white/60">
+                      Keep this page open. The stream starts here on its own when the host goes live.
+                    </p>
+                  </>
+                )}
               </div>
-              {videoTrack && muted && (
-                <button
-                  onClick={toggleSound}
-                  className="absolute inset-0 flex items-end justify-center pb-6 text-white sm:items-center sm:pb-0"
-                >
-                  <span className="inline-flex items-center gap-2 rounded-full bg-black/70 px-4 py-2 text-sm font-medium backdrop-blur">
-                    <VolumeX className="size-4" aria-hidden /> Tap for sound
+            ) : null}
+
+            {watching && (
+              <>
+                <div className="absolute top-3 left-3 flex items-center gap-2 text-xs font-semibold text-white">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-live px-2.5 py-1 shadow-lg shadow-live/30">
+                    <span className="size-1.5 rounded-full bg-white motion-safe:animate-pulse" aria-hidden /> LIVE
                   </span>
-                </button>
-              )}
-              <div className="absolute right-3 bottom-3 flex gap-2">
-                <Button
-                  size="icon"
-                  variant="secondary"
-                  onClick={toggleSound}
-                  aria-label={muted ? "Unmute" : "Mute"}
-                  className="bg-black/60 text-white hover:bg-black/80"
-                >
-                  {muted ? <VolumeX aria-hidden /> : <Volume2 aria-hidden />}
-                </Button>
-                <Button
-                  size="icon"
-                  variant="secondary"
-                  onClick={fullscreen}
-                  aria-label="Full screen"
-                  className="bg-black/60 text-white hover:bg-black/80"
-                >
-                  <Maximize aria-hidden />
-                </Button>
-              </div>
-            </>
-          )}
+                  <span
+                    className="inline-flex items-center gap-1 rounded-full bg-black/60 px-2.5 py-1 backdrop-blur"
+                    aria-label={`${viewers} watching`}
+                  >
+                    <Eye className="size-3.5" aria-hidden /> {viewers}
+                  </span>
+                  {phase === "reconnecting" && (
+                    <span className="rounded-full bg-black/60 px-2.5 py-1 backdrop-blur">Reconnecting…</span>
+                  )}
+                </div>
+                {videoTrack && muted && (
+                  <button
+                    onClick={toggleSound}
+                    className="absolute inset-0 flex items-end justify-center pb-6 text-white sm:items-center sm:pb-0"
+                  >
+                    <span className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-neutral-950 shadow-xl transition-transform hover:scale-105 motion-reduce:hover:scale-100">
+                      <VolumeX className="size-4" aria-hidden /> Tap for sound
+                    </span>
+                  </button>
+                )}
+                <div className="absolute right-3 bottom-3 flex gap-2">
+                  <Button
+                    size="icon"
+                    variant="secondary"
+                    onClick={toggleSound}
+                    aria-label={muted ? "Unmute" : "Mute"}
+                    className="rounded-full bg-black/60 text-white backdrop-blur hover:bg-black/80"
+                  >
+                    {muted ? <VolumeX aria-hidden /> : <Volume2 aria-hidden />}
+                  </Button>
+                  <Button
+                    size="icon"
+                    variant="secondary"
+                    onClick={fullscreen}
+                    aria-label="Full screen"
+                    className="rounded-full bg-black/60 text-white backdrop-blur hover:bg-black/80"
+                  >
+                    <Maximize aria-hidden />
+                  </Button>
+                </div>
+              </>
+            )}
+          </div>
         </div>
 
-        <div className="grid gap-1">
-          <h1 className="text-xl font-semibold break-words">{title}</h1>
-          <p className="text-sm text-white/60">{hostName}</p>
-        </div>
+        {heading}
       </div>
 
       {chatEnabled && (
-        <ChatPanel room={room} canSend={canChat} selfName={name} dark className="h-[360px] lg:h-auto lg:max-h-[600px]" />
+        <ChatPanel room={room} canSend={canChat} selfName={name} dark className="h-[380px] lg:h-auto lg:max-h-[600px]" />
       )}
     </div>
   );

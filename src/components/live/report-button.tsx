@@ -50,7 +50,7 @@ export function ReportButton({ slug }: { slug: string }) {
     return (
       <button
         onClick={() => setOpen(true)}
-        className="inline-flex items-center gap-1.5 text-xs text-white/50 underline-offset-4 hover:text-white/80 hover:underline"
+        className="inline-flex items-center gap-1.5 rounded-full px-1 text-xs text-white/50 underline-offset-4 hover:text-white/80 hover:underline"
       >
         <Flag className="size-3.5" aria-hidden /> Report this stream
       </button>
@@ -58,7 +58,11 @@ export function ReportButton({ slug }: { slug: string }) {
   }
 
   return (
-    <div role="dialog" aria-label="Report this stream" className="max-w-md rounded-xl border border-white/10 bg-white/5 p-4 text-sm">
+    <div
+      role="dialog"
+      aria-label="Report this stream"
+      className="il-enter max-w-md rounded-2xl border border-white/10 bg-neutral-900/80 p-5 text-sm backdrop-blur-xl"
+    >
       <div className="mb-3 flex items-center justify-between">
         <p className="font-medium">Report this stream</p>
         <button onClick={() => setOpen(false)} aria-label="Close" className="text-white/60 hover:text-white">
@@ -73,7 +77,14 @@ export function ReportButton({ slug }: { slug: string }) {
             <legend className="mb-1 text-xs text-white/60">What&apos;s wrong?</legend>
             {REASONS.map(([value, label]) => (
               <label key={value} className="flex items-center gap-2">
-                <input type="radio" name="reason" value={value} checked={reason === value} onChange={() => setReason(value)} />
+                <input
+                  className="accent-live"
+                  type="radio"
+                  name="reason"
+                  value={value}
+                  checked={reason === value}
+                  onChange={() => setReason(value)}
+                />
                 {label}
               </label>
             ))}
@@ -85,10 +96,15 @@ export function ReportButton({ slug }: { slug: string }) {
             rows={2}
             placeholder="Anything else we should know? (optional)"
             aria-label="Details"
-            className="border-white/15 bg-white/10 text-white placeholder:text-white/40"
+            className="rounded-xl border-white/15 bg-white/10 text-white placeholder:text-white/40"
           />
           {state === "error" && <p className="text-red-300">{message}</p>}
-          <Button type="submit" variant="secondary" size="sm" disabled={!reason || state === "sending"} className="w-fit">
+          <Button
+            type="submit"
+            size="sm"
+            disabled={!reason || state === "sending"}
+            className="w-fit rounded-full bg-white text-neutral-950 hover:bg-white/90"
+          >
             {state === "sending" && <Loader2 className="animate-spin" aria-hidden />} Send report
           </Button>
         </form>
