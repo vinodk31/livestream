@@ -5,6 +5,8 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Accent, PageHeader } from "@/components/app/page-header";
+import { EmptyState } from "@/components/app/empty-state";
 import { StreamRow } from "@/components/streams/stream-row";
 import { cn } from "@/lib/utils";
 import { requireUser } from "@/server/auth/session";
@@ -29,9 +31,7 @@ function one(v: string | string[] | undefined): string | undefined {
 export default async function StreamsPage({ searchParams }: PageProps<"/streams">) {
   const [user, params] = await Promise.all([requireUser("/streams"), searchParams]);
   const statusParam = one(params.status);
-  const status: StreamStatusFilter = FILTERS.some((f) => f.value === statusParam)
-    ? (statusParam as StreamStatusFilter)
-    : "all";
+  const status: StreamStatusFilter = FILTERS.some((f) => f.value === statusParam) ? (statusParam as StreamStatusFilter) : "all";
   const query = (one(params.q) ?? "").slice(0, 100);
   const page = Number.parseInt(one(params.page) ?? "1", 10) || 1;
 
@@ -58,31 +58,45 @@ export default async function StreamsPage({ searchParams }: PageProps<"/streams"
           <AlertDescription>Stream deleted.</AlertDescription>
         </Alert>
       )}
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">My Streams</h1>
-          <p className="text-muted-foreground">
+      <PageHeader
+        title={
+          <>
+            My <Accent>streams</Accent>
+          </>
+        }
+        description={
+          <>
             {result.total} {result.total === 1 ? "stream" : "streams"}
             {filtered ? " matching" : ""}
-          </p>
-        </div>
-        <Button asChild>
-          <Link href="/streams/new">
-            <Plus aria-hidden /> New stream
-          </Link>
-        </Button>
-      </div>
+          </>
+        }
+        actions={
+          <Button asChild variant="live" className="rounded-full">
+            <Link href="/streams/new">
+              <Plus aria-hidden /> New stream
+            </Link>
+          </Button>
+        }
+      />
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <nav aria-label="Filter by status" className="flex gap-1 overflow-x-auto rounded-lg bg-muted p-1 text-sm">
+      <div
+        className="il-enter flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
+        style={{ "--i": 1 } as React.CSSProperties}
+      >
+        <nav
+          aria-label="Filter by status"
+          className="flex w-fit max-w-full gap-1 overflow-x-auto rounded-full border border-black/[0.06] bg-white p-1 text-sm shadow-xs"
+        >
           {FILTERS.map((f) => (
             <Link
               key={f.value}
               href={href({ status: f.value, page: 1 })}
               aria-current={status === f.value ? "page" : undefined}
               className={cn(
-                "rounded-md px-3 py-1 whitespace-nowrap transition-colors",
-                status === f.value ? "bg-background font-medium shadow-xs" : "text-muted-foreground hover:text-foreground",
+                "rounded-full px-3.5 py-1 whitespace-nowrap transition-colors",
+                status === f.value
+                  ? "bg-neutral-900 font-medium text-white"
+                  : "text-muted-foreground hover:bg-accent hover:text-foreground",
               )}
             >
               {f.label}
@@ -94,12 +108,22 @@ export default async function StreamsPage({ searchParams }: PageProps<"/streams"
           <label htmlFor="stream-search" className="sr-only">
             Search streams
           </label>
-          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-          <Input id="stream-search" name="q" type="search" placeholder="Search by title" defaultValue={query} className="bg-background pl-9" />
+          <Search
+            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+            aria-hidden
+          />
+          <Input
+            id="stream-search"
+            name="q"
+            type="search"
+            placeholder="Search by title"
+            defaultValue={query}
+            className="rounded-full bg-white pl-9"
+          />
         </form>
       </div>
 
-      <Card className="py-3">
+      <Card className="il-enter py-3" style={{ "--i": 2 } as React.CSSProperties}>
         <CardContent className="px-3">
           {result.items.length ? (
             <ul className="grid gap-1">
@@ -107,30 +131,32 @@ export default async function StreamsPage({ searchParams }: PageProps<"/streams"
                 <StreamRow key={s.id} stream={s} now={now} />
               ))}
             </ul>
+          ) : filtered ? (
+            <EmptyState
+              icon={Search}
+              title="Nothing matches that"
+              description="Try another word, or clear the filters to see every stream."
+              className="border-0"
+              action={
+                <Button variant="outline" size="sm" asChild className="rounded-full">
+                  <Link href="/streams">Clear filters</Link>
+                </Button>
+              }
+            />
           ) : (
-            <div className="flex flex-col items-center gap-3 px-6 py-14 text-center">
-              <Radio className="size-6 text-muted-foreground" aria-hidden />
-              {filtered ? (
-                <>
-                  <p className="font-medium">No streams match</p>
-                  <Button variant="outline" size="sm" asChild>
-                    <Link href="/streams">Clear filters</Link>
-                  </Button>
-                </>
-              ) : (
-                <>
-                  <div>
-                    <p className="font-medium">No streams yet</p>
-                    <p className="text-sm text-muted-foreground">Create a stream to get a link you can share.</p>
-                  </div>
-                  <Button size="sm" asChild>
-                    <Link href="/streams/new">
-                      <Plus aria-hidden /> Create stream
-                    </Link>
-                  </Button>
-                </>
-              )}
-            </div>
+            <EmptyState
+              icon={Radio}
+              title="Your first stream awaits"
+              description="Create a stream to get a link you can share. Guests just click and watch."
+              className="border-0"
+              action={
+                <Button size="sm" variant="live" asChild className="rounded-full">
+                  <Link href="/streams/new">
+                    <Plus aria-hidden /> Create stream
+                  </Link>
+                </Button>
+              }
+            />
           )}
         </CardContent>
       </Card>
@@ -145,7 +171,10 @@ export default async function StreamsPage({ searchParams }: PageProps<"/streams"
               <ul className="divide-y">
                 {shared.map((s) => (
                   <li key={s.id}>
-                    <Link href={`/streams/${s.id}`} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 hover:bg-accent">
+                    <Link
+                      href={`/streams/${s.id}`}
+                      className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 transition-colors hover:bg-accent/70"
+                    >
                       <span className="grid gap-0.5">
                         <span className="font-medium">{s.title}</span>
                         <span className="text-xs text-muted-foreground">Co-host · owned by {s.ownerName}</span>
