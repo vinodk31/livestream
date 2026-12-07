@@ -24,7 +24,7 @@ export default async function RegisterPage({ searchParams }: PageProps<"/registe
       <CardContent className="grid gap-4">
         {referrer ? (
           <p className="rounded-lg border bg-muted/50 px-3 py-2 text-sm">
-            <strong>{referrer.name}</strong> invited you to InstantLive.
+            <strong>{referrer.name}</strong> invited you to HearthLive.
           </p>
         ) : inviteOnly ? (
           <p className="rounded-lg border border-warning/50 bg-warning/10 px-3 py-2 text-sm">

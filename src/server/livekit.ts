@@ -114,7 +114,7 @@ function fromEnv(): LiveKitGateway | null {
     },
     async createRtmpIngress({ room, identity, name }) {
       const info = await ingress.createIngress(IngressInput.RTMP_INPUT, {
-        name: `instantlive-${room}`,
+        name: `hearthlive-${room}`,
         roomName: room,
         participantIdentity: identity,
         participantName: name,

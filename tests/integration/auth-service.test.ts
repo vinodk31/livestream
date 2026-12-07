@@ -168,7 +168,7 @@ describe("refresh token rotation", () => {
 describe("email verification", () => {
   it("emails a 6-digit code that verifies the account exactly once", async () => {
     const { user } = await registerAlice();
-    expect(sentEmails[0]!.subject).toMatch(/^\d{6} is your InstantLive verification code$/);
+    expect(sentEmails[0]!.subject).toMatch(/^\d{6} is your HearthLive verification code$/);
     const code = codeFromLastEmail();
     await auth.verifyEmail(user.id, code, meta);
     const [row] = await t.db.select().from(users).where(eq(users.id, user.id));

@@ -277,7 +277,7 @@ export const streamMembers = pgTable(
   ],
 );
 
-/** "Join InstantLive" invitations sent by email from Settings. */
+/** "Join HearthLive" invitations sent by email from Settings. */
 export const accountInvites = pgTable(
   "account_invites",
   {

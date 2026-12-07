@@ -1,5 +1,5 @@
 /** Public-facing site details used by the landing, legal and SEO pages. */
-export const SITE_NAME = "InstantLive";
+export const SITE_NAME = "HearthLive";
 export const SITE_TAGLINE = "Go live. Share a link. That's it.";
 export const SITE_DESCRIPTION =
   "Stream live from your browser and share one link. Viewers watch instantly on any device: no account, no app. Guest lists, passcodes, replays and calendar invites built in.";

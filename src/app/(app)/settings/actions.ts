@@ -116,7 +116,7 @@ export async function sendAccountInvitesAction(_prev: FormState, formData: FormD
     revalidatePath("/settings");
     const parts: string[] = [];
     if (sent) parts.push(`Sent ${sent} ${sent === 1 ? "invitation" : "invitations"}.`);
-    if (alreadyMembers.length) parts.push(`${alreadyMembers.length} already on InstantLive.`);
+    if (alreadyMembers.length) parts.push(`${alreadyMembers.length} already on HearthLive.`);
     if (failed.length) parts.push(`Couldn't email ${failed.join(", ")}. Share your link with them instead.`);
     return { status: failed.length && !sent ? "error" : "success", message: parts.join(" ") || "Nothing new to send." };
   } catch (err) {

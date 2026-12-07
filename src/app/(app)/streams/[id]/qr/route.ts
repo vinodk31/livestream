@@ -22,9 +22,9 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/streams/[id]
     "Content-Disposition": "",
   };
   if (request.nextUrl.searchParams.get("format") === "svg") {
-    headers["Content-Disposition"] = `attachment; filename="instantlive-${slug}.svg"`;
+    headers["Content-Disposition"] = `attachment; filename="hearthlive-${slug}.svg"`;
     return new NextResponse(await qrSvg(url), { headers: { ...headers, "Content-Type": "image/svg+xml" } });
   }
-  headers["Content-Disposition"] = `attachment; filename="instantlive-${slug}.png"`;
+  headers["Content-Disposition"] = `attachment; filename="hearthlive-${slug}.png"`;
   return new NextResponse(new Uint8Array(await qrPng(url)), { headers: { ...headers, "Content-Type": "image/png" } });
 }
