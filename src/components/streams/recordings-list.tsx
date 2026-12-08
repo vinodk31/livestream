@@ -1,4 +1,5 @@
-import { Download, Film, Play } from "lucide-react";
+import Link from "next/link";
+import { Download, Film, Lock, Play } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatCount, formatDuration } from "@/lib/format";
@@ -28,18 +29,21 @@ export function RecordingsList({
   configured,
   recordingEnabled,
   canDelete = true,
+  canDownload = true,
 }: {
   streamId: string;
   rows: RecordingRow[];
   configured: boolean;
   recordingEnabled: boolean;
   canDelete?: boolean;
+  /** False when the owner's plan doesn't include downloads (Plus only). Watching still works. */
+  canDownload?: boolean;
 }) {
   if (!configured) {
     return (
       <p className="text-sm text-muted-foreground">
-        Recording isn&apos;t set up on this server yet. Add the <code className="text-xs">RECORDING_S3_*</code> settings in
-        Vercel (see the README) and future broadcasts will be recorded automatically.
+        Recording isn&apos;t set up on this server yet. Add the <code className="text-xs">RECORDING_S3_*</code> settings in Vercel
+        (see the README) and future broadcasts will be recorded automatically.
       </p>
     );
   }
@@ -84,11 +88,20 @@ export function RecordingsList({
                     <Play aria-hidden /> Watch
                   </a>
                 </Button>
-                <Button variant="outline" size="sm" asChild>
-                  <a href={`/api/recordings/${r.id}?download=1`}>
-                    <Download aria-hidden /> Download
-                  </a>
-                </Button>
+                {canDownload ? (
+                  <Button variant="outline" size="sm" asChild>
+                    <a href={`/api/recordings/${r.id}?download=1`}>
+                      <Download aria-hidden /> Download
+                    </a>
+                  </Button>
+                ) : (
+                  <Button variant="outline" size="sm" asChild title="Save the video to your device with the Plus plan">
+                    <Link href="/settings#plan">
+                      <Lock aria-hidden /> Download
+                      <span className="rounded-full bg-live/10 px-1.5 py-px text-[10px] font-semibold text-live">PLUS</span>
+                    </Link>
+                  </Button>
+                )}
                 {canDelete && <DeleteRecordingButton streamId={streamId} sessionId={r.id} />}
               </div>
             )}

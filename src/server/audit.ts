@@ -28,6 +28,7 @@ export type AuditAction =
   | "admin.user_disabled"
   | "admin.user_enabled"
   | "admin.user_verified"
+  | "admin.plan_changed"
   | "admin.user_deleted"
   | "admin.stream_disabled"
   | "admin.stream_enabled"

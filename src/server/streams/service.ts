@@ -1,7 +1,7 @@
 import "server-only";
 import { randomInt } from "node:crypto";
 import { and, count, eq } from "drizzle-orm";
-import { PLANS } from "@/lib/plans";
+import { planFor } from "@/lib/plans";
 import type { StreamFormInput } from "@/lib/validation/stream";
 import { getDb } from "../db";
 import { streams, users, type Stream } from "../db/schema";
@@ -53,10 +53,10 @@ export async function createStream(
   thumbnail?: Uint8Array | null,
 ): Promise<Stream> {
   const db = getDb();
-  const [host] = await db.select({ plan: users.plan }).from(users).where(eq(users.id, hostId)).limit(1);
+  const [host] = await db.select({ plan: users.plan, planExpiresAt: users.planExpiresAt }).from(users).where(eq(users.id, hostId)).limit(1);
   if (!host) throw new StreamError("not_found");
   const [{ total } = { total: 0 }] = await db.select({ total: count() }).from(streams).where(eq(streams.hostId, hostId));
-  if (total >= PLANS[host.plan].maxStreams) throw new StreamError("limit_reached");
+  if (total >= planFor(host).maxStreams) throw new StreamError("limit_reached");
 
   const passcodeHash = await passcodeHashFor(input, null);
   // Upload first so a bad image fails before anything is written.

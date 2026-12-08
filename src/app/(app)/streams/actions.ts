@@ -212,6 +212,7 @@ function inviteError(err: unknown): FormState {
       already_member: "That person has already been invited.",
       invite_only_signup: "Sign-up is invite-only.",
       no_valid_entries: "Add at least one valid name or email.",
+      upgrade_required: "Email invitations are part of the Basic and Plus plans. You can still copy each guest's link or send it on WhatsApp.",
     };
     return { status: "error", message: messages[err.code] };
   }

@@ -33,6 +33,7 @@ import {
   parseGuestList,
   recordSignupReferral,
   removeCohost,
+  resendGuestInvite,
   sendAccountInvites,
   setGuestRevoked,
 } from "@/server/invites/service";
@@ -66,6 +67,8 @@ beforeEach(async () => {
   lk = createFakeLiveKit();
   __setLiveKitForTesting(lk);
   ownerId = await makeUser("Priya Host", "owner@example.com");
+  // Most tests exercise paid features; the "plans" block below covers Free.
+  await t.db.update(users).set({ plan: "plus" }).where(eq(users.id, ownerId));
   sentEmails.length = 0;
 });
 afterEach(() => vi.unstubAllEnvs());
@@ -108,6 +111,7 @@ describe("guest list", () => {
   });
 
   it("enforces the plan's guest limit and hides the list from strangers", async () => {
+    await t.db.update(users).set({ plan: "free" }).where(eq(users.id, ownerId));
     const s = await createStream(ownerId, form(), meta);
     const max = PLANS.free.maxGuestsPerStream;
     const many = Array.from({ length: max + 1 }, (_, i) => ({ name: `G${i}`, email: null }));
@@ -248,6 +252,38 @@ describe("rsvp", () => {
   });
 });
 
+describe("plans", () => {
+  it("Free hosts share links but can't email guests; Basic can", async () => {
+    await t.db.update(users).set({ plan: "free" }).where(eq(users.id, ownerId));
+    const s = await createStream(ownerId, form(), meta);
+    await expect(
+      addGuests(s.id, ownerId, [{ name: "Asha", email: "asha@example.com" }], { sendEmails: true }, meta),
+    ).rejects.toMatchObject({ code: "upgrade_required" });
+    // Adding without emails works, and names-only lists ignore the email switch.
+    await addGuests(s.id, ownerId, [{ name: "Asha", email: "asha@example.com" }], { sendEmails: false }, meta);
+    await addGuests(s.id, ownerId, [{ name: "Grandma", email: null }], { sendEmails: true }, meta);
+    const asha = (await listGuests(s.id, ownerId)).find((g) => g.email)!;
+    await expect(resendGuestInvite(asha.id, ownerId)).rejects.toMatchObject({ code: "upgrade_required" });
+    expect(await notifyGuestsLive(s.id)).toBe(0);
+    expect(sentEmails).toHaveLength(0);
+
+    await t.db.update(users).set({ plan: "basic" }).where(eq(users.id, ownerId));
+    await resendGuestInvite(asha.id, ownerId);
+    expect(sentEmails.map((m) => m.to)).toEqual(["asha@example.com"]);
+  });
+
+  it("an expired event pass is treated as Free", async () => {
+    await t.db
+      .update(users)
+      .set({ plan: "basic", planExpiresAt: new Date(Date.now() - 1000) })
+      .where(eq(users.id, ownerId));
+    const s = await createStream(ownerId, form(), meta);
+    await expect(
+      addGuests(s.id, ownerId, [{ name: "Asha", email: "asha@example.com" }], { sendEmails: true }, meta),
+    ).rejects.toMatchObject({ code: "upgrade_required" });
+  });
+});
+
 describe("we're live notifications", () => {
   it("emails non-revoked guests with an email, at most once an hour", async () => {
     const s = await createStream(ownerId, form(), meta);
@@ -318,6 +354,7 @@ describe("co-hosts", () => {
   });
 
   it("uses the owner's plan limits and verification of whoever goes live", async () => {
+    await t.db.update(users).set({ plan: "free" }).where(eq(users.id, ownerId));
     const s = await createStream(ownerId, form({ privacy: "unlisted" }), meta);
     const m = await inviteCohost(s.id, ownerId, "helper@example.com", meta);
     const helperId = await makeUser("Helper", "helper@example.com", false);
@@ -348,6 +385,7 @@ describe("co-hosts", () => {
   });
 
   it("caps co-hosts per stream by plan", async () => {
+    await t.db.update(users).set({ plan: "free" }).where(eq(users.id, ownerId));
     const s = await createStream(ownerId, form({ privacy: "unlisted" }), meta);
     for (let i = 0; i < PLANS.free.maxCohostsPerStream; i++) await inviteCohost(s.id, ownerId, `h${i}@example.com`, meta);
     await expect(inviteCohost(s.id, ownerId, "one-more@example.com", meta)).rejects.toMatchObject({ code: "limit_reached" });

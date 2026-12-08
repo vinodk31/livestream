@@ -1,4 +1,5 @@
 import "server-only";
+import { PLAN_IDS, type PlanId } from "@/lib/plans";
 import { createHmac } from "node:crypto";
 import { and, count, desc, eq, gte, ilike, isNotNull, isNull, or, sql, sum, type SQL } from "drizzle-orm";
 import { getDb } from "../db";
@@ -97,6 +98,7 @@ export async function listUsers(opts: { query?: string; filter?: "all" | "disabl
         email: users.email,
         role: users.role,
         plan: users.plan,
+        planExpiresAt: users.planExpiresAt,
         emailVerifiedAt: users.emailVerifiedAt,
         disabledAt: users.disabledAt,
         disabledReason: users.disabledReason,
@@ -151,6 +153,27 @@ export async function markUserVerified(adminId: string, userId: string, meta: Re
   if (!u) throw new AdminError("not_found");
   await getDb().update(users).set({ emailVerifiedAt: sql`coalesce(${users.emailVerifiedAt}, now())` }).where(eq(users.id, userId));
   await audit({ action: "admin.user_verified", actorId: adminId, targetType: "user", targetId: userId, ip: meta.ip });
+}
+
+/**
+ * Sets a user's plan, e.g. after they pay for an event pass. `days` gives the plan an end date
+ * (an event pass is 30 days); null means it doesn't expire. Admins may change their own plan.
+ */
+export async function setUserPlan(adminId: string, userId: string, plan: PlanId, days: number | null, meta: RequestMeta) {
+  if (!PLAN_IDS.includes(plan)) throw new AdminError("not_found");
+  const [u] = await getDb().select({ id: users.id }).from(users).where(eq(users.id, userId)).limit(1);
+  if (!u) throw new AdminError("not_found");
+  const planExpiresAt = plan !== "free" && days ? new Date(Date.now() + days * 86_400_000) : null;
+  await getDb().update(users).set({ plan, planExpiresAt }).where(eq(users.id, userId));
+  await audit({
+    action: "admin.plan_changed",
+    actorId: adminId,
+    targetType: "user",
+    targetId: userId,
+    metadata: { plan, expiresAt: planExpiresAt?.toISOString() ?? null },
+    ip: meta.ip,
+  });
+  return planExpiresAt;
 }
 
 /** Permanently deletes a non-admin user and everything they own. */

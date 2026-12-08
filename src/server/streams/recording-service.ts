@@ -1,6 +1,6 @@
 import "server-only";
 import { and, desc, eq, inArray, isNotNull, lt, ne } from "drizzle-orm";
-import { PLANS } from "@/lib/plans";
+import { planFor } from "@/lib/plans";
 import { getDb } from "../db";
 import { streamSessions, streams, users, type StreamSession } from "../db/schema";
 import { audit } from "../audit";
@@ -47,12 +47,12 @@ export async function stopSessionRecording(session: StreamSession): Promise<void
 
 async function retentionDays(streamId: string): Promise<number> {
   const [row] = await getDb()
-    .select({ plan: users.plan })
+    .select({ plan: users.plan, planExpiresAt: users.planExpiresAt })
     .from(streams)
     .innerJoin(users, eq(users.id, streams.hostId))
     .where(eq(streams.id, streamId))
     .limit(1);
-  return PLANS[row?.plan ?? "free"].recordingRetentionDays;
+  return planFor(row).recordingRetentionDays;
 }
 
 /** Applies an egress result (from polling or the LiveKit webhook) to its session. */
@@ -124,12 +124,19 @@ async function ownedSession(
   sessionId: string,
   userId: string,
   opts: { ownerOnly?: boolean } = {},
-): Promise<StreamSession & { title: string }> {
+): Promise<StreamSession & { title: string; canDownload: boolean }> {
   if (!/^[0-9a-f-]{36}$/i.test(sessionId)) throw new Error("not_found");
   const [row] = await getDb()
-    .select({ session: streamSessions, title: streams.title, hostId: streams.hostId })
+    .select({
+      session: streamSessions,
+      title: streams.title,
+      hostId: streams.hostId,
+      plan: users.plan,
+      planExpiresAt: users.planExpiresAt,
+    })
     .from(streamSessions)
     .innerJoin(streams, eq(streams.id, streamSessions.streamId))
+    .innerJoin(users, eq(users.id, streams.hostId))
     .where(eq(streamSessions.id, sessionId))
     .limit(1);
   if (!row) throw new Error("not_found");
@@ -140,19 +147,20 @@ async function ownedSession(
       throw new Error("not_found");
     });
   }
-  return { ...row.session, title: row.title };
+  // Downloads follow the owner's plan, whoever asks.
+  return { ...row.session, title: row.title, canDownload: planFor(row).recordingDownload };
 }
 
-/** Watch and download links for the host. */
+/** Watch and download links for the host. `download` is null when the owner's plan doesn't include downloads. */
 export async function recordingLinks(sessionId: string, hostId: string) {
   const s = await ownedSession(sessionId, hostId);
   if (s.recordingStatus !== "ready" || !s.recordingUrl) throw new Error("not_ready");
   const date = s.startedAt.toISOString().slice(0, 10);
   const [watch, download] = await Promise.all([
     signedRecordingUrl(s.recordingUrl),
-    signedRecordingUrl(s.recordingUrl, { downloadName: `${s.title} ${date}` }),
+    s.canDownload ? signedRecordingUrl(s.recordingUrl, { downloadName: `${s.title} ${date}` }) : null,
   ]);
-  return { watch, download };
+  return { watch, download, canDownload: s.canDownload };
 }
 
 export async function deleteRecording(sessionId: string, hostId: string, meta: RequestMeta): Promise<void> {

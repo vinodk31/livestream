@@ -20,7 +20,14 @@ import { createFakeLiveKit } from "../support/fake-livekit";
 
 const meta = { ip: "203.0.113.20", userAgent: "vitest" };
 const form = (over: Record<string, unknown> = {}) =>
-  streamFormSchema.parse({ title: "Rec test", description: "", privacy: "unlisted", passcode: "", recordingEnabled: "on", ...over });
+  streamFormSchema.parse({
+    title: "Rec test",
+    description: "",
+    privacy: "unlisted",
+    passcode: "",
+    recordingEnabled: "on",
+    ...over,
+  });
 
 let t: Awaited<ReturnType<typeof setupTestDb>>;
 let lk: ReturnType<typeof createFakeLiveKit>;
@@ -117,12 +124,29 @@ describe("host actions", () => {
   }
 
   it("signs watch and download links only for the owner", async () => {
+    await t.db.update(users).set({ plan: "plus" }).where(eq(users.id, hostId));
     const { sessionId } = await readyRecording();
     const links = await recordingLinks(sessionId, hostId);
     expect(links.download).toContain("response-content-disposition=attachment");
     expect(links.watch).not.toContain("response-content-disposition");
     const other = (await auth.register({ name: "O", email: "o@example.com", password: "correct-horse-1" }, meta)).user.id;
     await expect(recordingLinks(sessionId, other)).rejects.toThrow("not_found");
+  });
+
+  it("downloads are Plus only; watching works on every plan, and an expired pass falls back", async () => {
+    const { sessionId } = await readyRecording();
+    for (const [plan, planExpiresAt, can] of [
+      ["free", null, false],
+      ["basic", null, false],
+      ["plus", new Date(Date.now() + 86_400_000), true],
+      ["plus", new Date(Date.now() - 1000), false], // event pass ended
+    ] as const) {
+      await t.db.update(users).set({ plan, planExpiresAt }).where(eq(users.id, hostId));
+      const links = await recordingLinks(sessionId, hostId);
+      expect(links.watch).toBeTruthy();
+      expect(links.canDownload).toBe(can);
+      expect(Boolean(links.download)).toBe(can);
+    }
   });
 
   it("deleting removes the file and the replay", async () => {
@@ -137,7 +161,10 @@ describe("host actions", () => {
 
   it("purges recordings past retention", async () => {
     const { stream, sessionId } = await readyRecording();
-    await t.db.update(streamSessions).set({ recordingExpiresAt: new Date(Date.now() - 1000) }).where(eq(streamSessions.id, sessionId));
+    await t.db
+      .update(streamSessions)
+      .set({ recordingExpiresAt: new Date(Date.now() - 1000) })
+      .where(eq(streamSessions.id, sessionId));
     expect(await getLatestReplay(stream.id)).toBeNull();
     expect(await purgeExpiredRecordings()).toBe(1);
     expect((await session(sessionId)).recordingStatus).toBe("deleted");

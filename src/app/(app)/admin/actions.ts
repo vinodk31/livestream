@@ -10,7 +10,9 @@ import {
   resolveReport,
   setStreamDisabled,
   setUserDisabled,
+  setUserPlan,
 } from "@/server/admin/service";
+import { PLANS, type PlanId } from "@/lib/plans";
 
 export type AdminResult = { ok: true; message: string } | { ok: false; message: string };
 
@@ -84,5 +86,13 @@ export async function resolveReportAction(reportId: string, action: "dismiss" | 
   return asAdmin(async (adminId) => {
     await resolveReport(adminId, reportId, action, clean(note), await getRequestMeta());
     return action === "dismiss" ? "Report dismissed." : "Stream disabled and its reports resolved.";
+  });
+}
+
+export async function setUserPlanAction(userId: string, plan: PlanId, days: number | null) {
+  return asAdmin(async (adminId) => {
+    const until = await setUserPlan(adminId, userId, plan, days, await getRequestMeta());
+    const name = PLANS[plan]?.name ?? plan;
+    return until ? `${name} until ${until.toISOString().slice(0, 10)}.` : `Plan set to ${name}.`;
   });
 }

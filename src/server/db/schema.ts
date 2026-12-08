@@ -26,7 +26,7 @@ const timestamps = {
 // ---------- Enums ----------
 
 export const userRole = pgEnum("user_role", ["host", "admin"]);
-export const userPlan = pgEnum("user_plan", ["free", "pro"]);
+export const userPlan = pgEnum("user_plan", ["free", "basic", "plus"]);
 export const emailTokenType = pgEnum("email_token_type", ["verify_email", "reset_password"]);
 export const streamPrivacy = pgEnum("stream_privacy", ["public", "unlisted", "private", "invite"]);
 export const memberRole = pgEnum("member_role", ["cohost"]);
@@ -63,6 +63,8 @@ export const users = pgTable(
     passwordHash: text("password_hash").notNull(),
     role: userRole("role").notNull().default("host"),
     plan: userPlan("plan").notNull().default("free"),
+    /** End of an event pass or paid period; null means the plan doesn't expire. */
+    planExpiresAt: timestamp("plan_expires_at", { withTimezone: true }),
     emailVerifiedAt: timestamp("email_verified_at", { withTimezone: true }),
     disabledAt: timestamp("disabled_at", { withTimezone: true }),
     disabledReason: text("disabled_reason"),

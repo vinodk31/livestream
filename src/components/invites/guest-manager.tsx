@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState, useTransition } from "react";
+import Link from "next/link";
 import { Check, Copy, Loader2, MailWarning, MessageCircle, Quote, RotateCcw, Send, Trash2, UserX } from "lucide-react";
 import type { FormState } from "@/app/(auth)/actions";
 import { addGuestsAction, removeGuestAction, resendGuestAction, revokeGuestAction } from "@/app/(app)/streams/actions";
@@ -121,6 +122,7 @@ export function GuestManager({
   streamTitle,
   hostName,
   rsvpEnabled,
+  emailInvites = true,
   guests,
   inviteOnly,
 }: {
@@ -128,6 +130,8 @@ export function GuestManager({
   streamTitle: string;
   hostName: string;
   rsvpEnabled: boolean;
+  /** Whether the owner's plan includes email invitations (Basic and Plus). */
+  emailInvites?: boolean;
   guests: GuestView[];
   inviteOnly: boolean;
 }) {
@@ -156,9 +160,22 @@ export function GuestManager({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-4">
-          <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" name="sendEmails" defaultChecked className="size-4" /> Email invitations now
-          </label>
+          {emailInvites ? (
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" name="sendEmails" defaultChecked className="size-4" /> Email invitations now
+            </label>
+          ) : (
+            <p className="flex items-center gap-2 text-sm text-muted-foreground">
+              <input type="checkbox" disabled className="size-4" aria-label="Email invitations (Basic and Plus plans)" />
+              Email invitations
+              <Link
+                href="/settings#plan"
+                className="rounded-full bg-live/10 px-2 py-0.5 text-xs font-semibold text-live hover:bg-live/15"
+              >
+                Basic &amp; Plus
+              </Link>
+            </p>
+          )}
           <Button type="submit" size="sm" disabled={pending}>
             {pending && <Loader2 className="animate-spin" aria-hidden />} Add guests
           </Button>
@@ -228,7 +245,7 @@ export function GuestManager({
                       </a>
                     </Button>
                   )}
-                  {!g.revokedAt && g.email && (
+                  {!g.revokedAt && g.email && emailInvites && (
                     <RowAction
                       label={g.emailedAt ? "Resend" : "Send"}
                       icon={<Send aria-hidden />}

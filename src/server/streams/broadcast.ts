@@ -1,7 +1,7 @@
 import "server-only";
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { and, desc, eq, isNull, lt, sql } from "drizzle-orm";
-import { PLANS } from "@/lib/plans";
+import { planFor } from "@/lib/plans";
 import { getDb } from "../db";
 import { streamInvites, streamSessions, streams, users, viewerStats, type Stream, type StreamSession } from "../db/schema";
 import { audit } from "../audit";
@@ -107,7 +107,7 @@ export async function startBroadcast(
   if (!actor.emailVerifiedAt) throw new BroadcastError("email_unverified");
   if (stream.disabledAt || host.disabledAt || actor.disabledAt) throw new BroadcastError("disabled");
 
-  const plan = PLANS[host.plan];
+  const plan = planFor(host);
   const room = roomForStream(stream.id);
   const lk = getLiveKit();
   const db = getDb();
@@ -155,7 +155,7 @@ export async function heartbeat(streamId: string, hostId: string, meta: RequestM
   if (!session) return { live: false, reason: "ended" };
 
   const host = await hostOf(stream);
-  const limit = PLANS[host.plan].monthlyStreamHours * 3600;
+  const limit = planFor(host).monthlyStreamHours * 3600;
   const used = (await getDashboardStats(stream.hostId)).streamedSecondsThisMonth;
   if (used >= limit) {
     await endBroadcast(stream.id, hostId, "quota_exceeded", meta);
@@ -425,8 +425,8 @@ export async function joinAsViewer(
   if (!session) throw new BroadcastError("not_live");
 
   const lk = getLiveKit();
-  const [host] = await getDb().select({ plan: users.plan }).from(users).where(eq(users.id, stream.hostId)).limit(1);
-  const max = PLANS[host?.plan ?? "free"].maxConcurrentViewers;
+  const [host] = await getDb().select({ plan: users.plan, planExpiresAt: users.planExpiresAt }).from(users).where(eq(users.id, stream.hostId)).limit(1);
+  const max = planFor(host).maxConcurrentViewers;
   const viewers = (await lk.listIdentities(session.livekitRoom)).filter(isViewerIdentity).length;
   if (viewers >= max) throw new BroadcastError("full");
 
