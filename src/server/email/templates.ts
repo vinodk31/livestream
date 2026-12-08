@@ -1,9 +1,8 @@
+import { inviteTheme } from "@/lib/invite-themes";
 import type { EmailMessage } from "./index";
 
 function escapeHtml(s: string): string {
-  return s.replace(/[&<>"']/g, (c) =>
-    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!,
-  );
+  return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 }
 
 // Brand colours, inlined because email clients ignore stylesheets. Gradients fall back to the solid colour.
@@ -81,12 +80,6 @@ export function passwordChangedMessage(to: string, name: string): EmailMessage {
 
 // ---------- Invites ----------
 
-function whenLine(when: string | null): { html: string; text: string } {
-  return when
-    ? { html: `<p style="margin:0 0 8px"><strong>When:</strong> ${escapeHtml(when)}</p>`, text: `When: ${when}\n` }
-    : { html: "", text: "" };
-}
-
 export function guestInviteMessage(opts: {
   to: string;
   guestName: string | null;
@@ -96,24 +89,46 @@ export function guestInviteMessage(opts: {
   when: string | null;
   googleCalendarUrl: string | null;
   ics: string | null;
+  /** Invitation design id (see `@/lib/invite-themes`); unknown ids fall back to the classic card. */
+  theme?: string | null;
+  message?: string | null;
+  rsvp?: boolean;
 }): EmailMessage {
-  const hi = opts.guestName ? `Hi ${opts.guestName},` : "Hi,";
-  const w = whenLine(opts.when);
+  const t = inviteTheme(opts.theme);
+  const hi = opts.guestName ? `Dear ${opts.guestName},` : "Hello,";
+  const message = opts.message?.trim() || t.defaultMessage;
+  const cta = opts.rsvp ? "RSVP & watch" : "Open your invitation";
+  const e = escapeHtml;
+  // A paper "card" in the theme's colours. Tables + inline styles so it survives Outlook and Gmail.
+  const card = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${t.paper};border:1px solid ${t.accent}55;border-radius:14px">
+<tr><td style="padding:6px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid ${t.accent}40;border-radius:10px">
+<tr><td align="center" style="padding:30px 22px 26px;color:${t.ink};font-family:${SERIF}">
+<p style="margin:0 0 14px;font-size:15px;font-style:italic;color:${t.muted}">${e(hi)}</p>
+<p style="margin:0 0 10px;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;font-size:11px;letter-spacing:3px;text-transform:uppercase;color:${t.accent}">${e(t.kicker)}</p>
+<p style="margin:0 0 10px;font-size:30px;line-height:1.15;color:${t.ink}">${e(opts.title)}</p>
+<p style="margin:0 0 16px;font-size:14px;font-style:italic;color:${t.muted}">Hosted by ${e(opts.hostName)}</p>
+<p style="margin:0 0 16px;color:${t.accent};font-size:12px;letter-spacing:6px">&#9670; &#9670; &#9670;</p>
+<p style="margin:0 0 14px;font-size:17px;color:${t.ink}">${opts.when ? e(opts.when) : "Date to be announced"}</p>
+<p style="margin:0;font-size:15px;line-height:1.6;color:${t.ink}">${e(message)}</p>
+</td></tr></table></td></tr></table>`;
   return {
     to: opts.to,
-    subject: `${opts.hostName} invited you to watch \u201c${opts.title}\u201d`,
+    subject: `${opts.hostName} invited you to \u201c${opts.title}\u201d`,
     html: layout(
-      opts.title,
-      `<p>${escapeHtml(hi)} ${escapeHtml(opts.hostName)} invited you to watch live on HearthLive.</p>${w.html}
+      "You're invited",
+      `${card}
+<p style="margin:22px 0 0">${e(opts.hostName)} would love you to join live on HearthLive. Open your invitation${opts.rsvp ? " to let them know you're coming. On the day, the same link becomes the live stream" : ". On the day, the same link becomes the live stream"}.</p>
 <p style="font-size:13px;color:${MUTED}">No account or app needed. This link is just for you. Please don't share it.</p>
-${button(opts.link, "Watch the stream")}${
+${button(opts.link, cta)}${
         opts.googleCalendarUrl
-          ? `<p style="font-size:13px"><a href="${escapeHtml(opts.googleCalendarUrl)}" style="color:${LIVE}">Add to Google Calendar</a> · or open the attached invite.ics</p>`
+          ? `<p style="font-size:13px"><a href="${e(opts.googleCalendarUrl)}" style="color:${LIVE}">Add to Google Calendar</a> · or open the attached invite.ics</p>`
           : ""
       }`,
     ),
-    text: `${hi}\n\n${opts.hostName} invited you to watch "${opts.title}" live on HearthLive.\n${w.text}\nYour personal link (please don't share it):\n${opts.link}\n\nNo account or app needed.`,
-    attachments: opts.ics ? [{ filename: "invite.ics", content: opts.ics, contentType: "text/calendar; method=PUBLISH" }] : undefined,
+    text: `${hi}\n\n${opts.hostName} invited you to "${opts.title}", live on HearthLive.\n${opts.when ? `When: ${opts.when}\n` : ""}\n${message}\n\n${cta}: ${opts.link}\n(This link is just for you, please don't share it. No account or app needed.)`,
+    attachments: opts.ics
+      ? [{ filename: "invite.ics", content: opts.ics, contentType: "text/calendar; method=PUBLISH" }]
+      : undefined,
   };
 }
 

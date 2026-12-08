@@ -17,8 +17,18 @@ describe("stream form validation", () => {
       scheduledAt: null,
       scheduledDurationMin: 60,
       scheduledTz: null,
+      inviteTheme: "classic",
+      inviteMessage: null,
+      rsvpEnabled: false,
     });
     expect(streamFormSchema.parse({ ...base, chatEnabled: "on" }).chatEnabled).toBe(true);
+  });
+
+  it("parses the invitation design, falling back to the classic card", () => {
+    const r = streamFormSchema.parse({ ...base, inviteTheme: "wedding", inviteMessage: "  Join us  ", rsvpEnabled: "on" });
+    expect(r).toMatchObject({ inviteTheme: "wedding", inviteMessage: "Join us", rsvpEnabled: true });
+    expect(streamFormSchema.parse({ ...base, inviteTheme: "nope" }).inviteTheme).toBe("classic");
+    expect(streamFormSchema.safeParse({ ...base, inviteMessage: "x".repeat(301) }).success).toBe(false);
   });
 
   it.each([
@@ -49,7 +59,12 @@ describe("schedule fields", () => {
   });
   it("rejects garbage dates and clamps nonsense durations and zones", () => {
     expect(streamFormSchema.safeParse({ ...base, scheduledAt: "not a date" }).success).toBe(false);
-    const r = streamFormSchema.parse({ ...base, scheduledAt: "2026-12-06T13:30:00Z", scheduledDurationMin: "99999", scheduledTz: "<script>" });
+    const r = streamFormSchema.parse({
+      ...base,
+      scheduledAt: "2026-12-06T13:30:00Z",
+      scheduledDurationMin: "99999",
+      scheduledTz: "<script>",
+    });
     expect(r).toMatchObject({ scheduledDurationMin: 60, scheduledTz: null });
   });
 });

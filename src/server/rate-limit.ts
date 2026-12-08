@@ -31,6 +31,8 @@ export const RATE_LIMITS = {
   accountInvite: { limit: 10, window: "1 h" },
   /** Re-sending a single guest invite email. */
   guestResend: { limit: 30, window: "1 h" },
+  /** Guests answering (or changing) their RSVP. */
+  rsvp: { limit: 20, window: "10 m" },
 } satisfies Record<string, Rule>;
 
 export type RateLimitName = keyof typeof RATE_LIMITS;

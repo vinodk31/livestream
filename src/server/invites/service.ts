@@ -123,6 +123,9 @@ async function emailGuest(stream: Stream, hostName: string, invite: { id: string
         when: sched.when,
         googleCalendarUrl: sched.google,
         ics: sched.ics?.replace(watchUrl(stream.slug), link) ?? null,
+        theme: stream.inviteTheme,
+        message: stream.inviteMessage,
+        rsvp: stream.rsvpEnabled,
       }),
     );
     await getDb()
@@ -189,6 +192,10 @@ export type GuestRow = {
   openCount: number;
   revokedAt: Date | null;
   watched: boolean;
+  rsvp: "yes" | "maybe" | "no" | null;
+  rsvpPartySize: number | null;
+  rsvpNote: string | null;
+  rsvpAt: Date | null;
   createdAt: Date;
 };
 
@@ -217,6 +224,10 @@ export async function listGuests(streamId: string, actorId: string): Promise<Gue
     openCount: i.openCount,
     revokedAt: i.revokedAt,
     watched: !!watched,
+    rsvp: i.rsvp,
+    rsvpPartySize: i.rsvpPartySize,
+    rsvpNote: i.rsvpNote,
+    rsvpAt: i.rsvpAt,
     createdAt: i.createdAt,
   }));
 }
