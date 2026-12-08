@@ -9,7 +9,6 @@ import {
   Loader2,
   MailWarning,
   MapPin,
-  MessageCircle,
   MonitorPlay,
   Quote,
   RotateCcw,
@@ -32,6 +31,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { formatRelative } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { ShareButtons } from "@/components/share/share-buttons";
 
 export type GuestView = {
   id: string;
@@ -56,14 +56,12 @@ const RSVP_BADGE = {
   no: { label: "Can't make it", className: "border-transparent bg-muted text-muted-foreground" },
 } as const;
 
-/** Opens WhatsApp (app or web) with a ready-to-send personal invitation. */
-export function whatsappHref(g: Pick<GuestView, "name" | "link" | "attendance">, title: string, hostName: string, venue?: string | null): string {
+/** The ready-to-send personal invitation for WhatsApp, text messages and other apps. */
+export function inviteText(g: Pick<GuestView, "name" | "link" | "attendance">, title: string, hostName: string, venue?: string | null): string {
   const hi = g.name ? `Hi ${g.name}! ` : "Hi! ";
-  const text =
-    g.attendance === "in_person"
-      ? `${hi}${hostName} would love to see you at "${title}"${venue ? ` (${venue})` : ""}. Here's your personal invitation, please RSVP: ${g.link}`
-      : `${hi}${hostName} would love you to join "${title}" live. Here's your personal invitation (just tap, no app needed): ${g.link}`;
-  return `https://wa.me/?text=${encodeURIComponent(text)}`;
+  return g.attendance === "in_person"
+    ? `${hi}${hostName} would love to see you at "${title}"${venue ? ` (${venue})` : ""}. Here's your personal invitation, please RSVP: ${g.link}`
+    : `${hi}${hostName} would love you to join "${title}" live. Here's your personal invitation (just tap, no app needed): ${g.link}`;
 }
 
 const goingPeople = (gs: GuestView[]) => gs.filter((g) => g.rsvp === "yes").reduce((n, g) => n + (g.rsvpPartySize ?? 1), 0);
@@ -276,6 +274,11 @@ export function GuestManager({
             {pending && <Loader2 className="animate-spin" aria-hidden />} Add guests
           </Button>
         </div>
+        <p className="text-xs text-muted-foreground">
+          Prefer WhatsApp or text? Add guests by name, then tap <strong className="font-medium text-foreground">WhatsApp</strong> or{" "}
+          <strong className="font-medium text-foreground">Text</strong> next to each one. The message and their personal link are
+          written for you.
+        </p>
       </form>
 
       {guests.length > 0 && (
@@ -336,11 +339,7 @@ export function GuestManager({
                 <div className="flex flex-wrap gap-1">
                   {!g.revokedAt && <CopyLink link={g.link} />}
                   {!g.revokedAt && (
-                    <Button variant="outline" size="sm" asChild>
-                      <a href={whatsappHref(g, streamTitle, hostName, venue)} target="_blank" rel="noopener noreferrer">
-                        <MessageCircle aria-hidden /> WhatsApp
-                      </a>
-                    </Button>
+                    <ShareButtons text={inviteText(g, streamTitle, hostName, venue)} title={streamTitle} className="contents" />
                   )}
                   {!g.revokedAt && g.email && emailInvites && (
                     <RowAction

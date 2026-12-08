@@ -6,6 +6,7 @@ import type { FormState } from "@/app/(auth)/actions";
 import { sendAccountInvitesAction } from "@/app/(app)/settings/actions";
 import { FormMessage } from "@/components/auth/form-parts";
 import { CopyField } from "@/components/streams/copy-field";
+import { ShareButtons } from "@/components/share/share-buttons";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -27,10 +28,17 @@ export function InviteFriends({
         <CopyField value={link} label="Your invite link" />
         <p className="text-xs text-muted-foreground">Anyone who signs up with this link is linked to you.</p>
       </div>
+      <div className="grid gap-2">
+        <Label>Send it on WhatsApp or by text</Label>
+        <ShareButtons
+          title="HearthLive"
+          text={`I've been using HearthLive to stream events live: one link and everyone can watch, no app needed. Try it free: ${link}`}
+        />
+      </div>
       <form action={action} className="grid gap-3" key={state.status === "success" ? state.message : "form"}>
         <FormMessage state={state} />
         <div className="grid gap-2">
-          <Label htmlFor="invite-emails">Or invite by email</Label>
+          <Label htmlFor="invite-emails">Or send an email invitation</Label>
           <Textarea id="invite-emails" name="emails" rows={2} defaultValue={state.values?.emails} placeholder="friend@example.com, colleague@example.com" />
         </div>
         <Button type="submit" size="sm" disabled={pending} className="w-fit">
