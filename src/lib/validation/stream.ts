@@ -27,15 +27,6 @@ export const streamFormSchema = z
       .transform((v) => v || null),
     chatEnabled: checkbox,
     recordingEnabled: checkbox,
-    /** Invitation design; anything unknown falls back to the default. */
-    inviteTheme: z.enum(INVITE_THEME_IDS).catch("classic"),
-    inviteMessage: z
-      .string()
-      .trim()
-      .max(300, "Keep the invitation message under 300 characters")
-      .nullish()
-      .transform((v) => v || null),
-    rsvpEnabled: checkbox,
     /** ISO instant computed in the browser from the host's local date/time. Empty = not scheduled. */
     scheduledAt: z
       .string()
@@ -67,3 +58,24 @@ export const streamFormSchema = z
   });
 
 export type StreamFormInput = z.infer<typeof streamFormSchema>;
+
+/** The Invitations tab's design form. Separate from the stream form so neither resets the other. */
+export const invitationFormSchema = z.object({
+  /** Invitation design; anything unknown falls back to the default. */
+  inviteTheme: z.enum(INVITE_THEME_IDS).catch("classic"),
+  inviteMessage: z
+    .string()
+    .trim()
+    .max(300, "Keep the invitation message under 300 characters")
+    .nullish()
+    .transform((v) => v || null),
+  venue: z
+    .string()
+    .trim()
+    .max(300, "Keep the venue under 300 characters")
+    .nullish()
+    .transform((v) => v || null),
+  rsvpEnabled: checkbox,
+});
+
+export type InvitationFormInput = z.infer<typeof invitationFormSchema>;

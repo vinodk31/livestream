@@ -93,12 +93,22 @@ export function guestInviteMessage(opts: {
   theme?: string | null;
   message?: string | null;
   rsvp?: boolean;
+  /** Guest attends at the venue: RSVP only, no live link wording. */
+  inPerson?: boolean;
+  venue?: string | null;
 }): EmailMessage {
   const t = inviteTheme(opts.theme);
   const hi = opts.guestName ? `Dear ${opts.guestName},` : "Hello,";
   const message = opts.message?.trim() || t.defaultMessage;
-  const cta = opts.rsvp ? "RSVP & watch" : "Open your invitation";
+  const venue = opts.venue?.trim() || null;
+  const cta = opts.inPerson ? (opts.rsvp ? "RSVP" : "Open your invitation") : opts.rsvp ? "RSVP & watch" : "Open your invitation";
   const e = escapeHtml;
+  const venueHtml = opts.inPerson
+    ? `<p style="margin:16px 0 0;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;font-size:14px;color:${t.ink}">&#128205; ${venue ? e(venue) : "Venue to be announced"}</p>`
+    : "";
+  const intro = opts.inPerson
+    ? `${e(opts.hostName)} would love to see you there in person.${opts.rsvp ? " Open your invitation to let them know you're coming." : ""}${venue ? ` <a href="https://www.google.com/maps/search/?api=1&amp;query=${encodeURIComponent(venue)}" style="color:${LIVE}">Open the venue in Maps</a>.` : ""}`
+    : `${e(opts.hostName)} would love you to join live on HearthLive. Open your invitation${opts.rsvp ? " to let them know you're coming. On the day, the same link becomes the live stream" : ". On the day, the same link becomes the live stream"}.`;
   // A paper "card" in the theme's colours. Tables + inline styles so it survives Outlook and Gmail.
   const card = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${t.paper};border:1px solid ${t.accent}55;border-radius:14px">
 <tr><td style="padding:6px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid ${t.accent}40;border-radius:10px">
@@ -109,7 +119,7 @@ export function guestInviteMessage(opts: {
 <p style="margin:0 0 16px;font-size:14px;font-style:italic;color:${t.muted}">Hosted by ${e(opts.hostName)}</p>
 <p style="margin:0 0 16px;color:${t.accent};font-size:12px;letter-spacing:6px">&#9670; &#9670; &#9670;</p>
 <p style="margin:0 0 14px;font-size:17px;color:${t.ink}">${opts.when ? e(opts.when) : "Date to be announced"}</p>
-<p style="margin:0;font-size:15px;line-height:1.6;color:${t.ink}">${e(message)}</p>
+<p style="margin:0;font-size:15px;line-height:1.6;color:${t.ink}">${e(message)}</p>${venueHtml}
 </td></tr></table></td></tr></table>`;
   return {
     to: opts.to,
@@ -117,7 +127,7 @@ export function guestInviteMessage(opts: {
     html: layout(
       "You're invited",
       `${card}
-<p style="margin:22px 0 0">${e(opts.hostName)} would love you to join live on HearthLive. Open your invitation${opts.rsvp ? " to let them know you're coming. On the day, the same link becomes the live stream" : ". On the day, the same link becomes the live stream"}.</p>
+<p style="margin:22px 0 0">${intro}</p>
 <p style="font-size:13px;color:${MUTED}">No account or app needed. This link is just for you. Please don't share it.</p>
 ${button(opts.link, cta)}${
         opts.googleCalendarUrl
@@ -125,7 +135,7 @@ ${button(opts.link, cta)}${
           : ""
       }`,
     ),
-    text: `${hi}\n\n${opts.hostName} invited you to "${opts.title}", live on HearthLive.\n${opts.when ? `When: ${opts.when}\n` : ""}\n${message}\n\n${cta}: ${opts.link}\n(This link is just for you, please don't share it. No account or app needed.)`,
+    text: `${hi}\n\n${opts.hostName} invited you to "${opts.title}"${opts.inPerson ? "" : ", live on HearthLive"}.\n${opts.when ? `When: ${opts.when}\n` : ""}${opts.inPerson ? `Where: ${venue ?? "to be announced"}\n` : ""}\n${message}\n\n${cta}: ${opts.link}\n(This link is just for you, please don't share it. No account or app needed.)`,
     attachments: opts.ics
       ? [{ filename: "invite.ics", content: opts.ics, contentType: "text/calendar; method=PUBLISH" }]
       : undefined,

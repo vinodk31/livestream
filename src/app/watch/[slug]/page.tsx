@@ -46,11 +46,18 @@ export default async function WatchPage({ params }: PageProps<"/watch/[slug]">) 
   const [stream, access] = await Promise.all([getPublicStream(slug), getViewerStream(slug)]);
   if (!stream || !access) notFound();
   const jar = await cookies();
-  const { ok: unlocked, inviteId } = await resolveViewerAccess(access, {
+  const {
+    ok: unlocked,
+    canWatch,
+    inviteId,
+    attendance,
+  } = await resolveViewerAccess(access, {
     pass: jar.get(accessCookieName(access.id))?.value,
     invite: jar.get(inviteCookieName(access.id))?.value,
   });
-  const replay = unlocked && stream.status === "ended" ? await getLatestReplay(stream.id).catch(() => null) : null;
+  // In-person guests get the invitation (venue + RSVP) and never the player.
+  const inPerson = attendance === "in_person";
+  const replay = canWatch && !inPerson && stream.status === "ended" ? await getLatestReplay(stream.id).catch(() => null) : null;
   const guest = inviteId
     ? ((
         await getDb()
@@ -71,13 +78,15 @@ export default async function WatchPage({ params }: PageProps<"/watch/[slug]">) 
             url: watchUrl(slug),
             start: stream.scheduledAt,
             durationMin: stream.scheduledDurationMin ?? 60,
+            location: inPerson ? stream.venue : null,
           }),
         }
       : null;
 
   // Before the stream starts, the page is the invitation (and RSVP for guests with a personal link).
+  // For in-person guests it stays the invitation.
   const invitation =
-    unlocked && stream.status === "idle" ? (
+    unlocked && (inPerson || stream.status === "idle") ? (
       <InvitationStage
         card={{
           theme: stream.inviteTheme,
@@ -87,6 +96,8 @@ export default async function WatchPage({ params }: PageProps<"/watch/[slug]">) 
           message: stream.inviteMessage,
           guestName,
           coverUrl: stream.thumbnailUrl,
+          inPerson,
+          venue: stream.venue,
         }}
         schedule={schedule}
         rsvp={
@@ -111,7 +122,9 @@ export default async function WatchPage({ params }: PageProps<"/watch/[slug]">) 
         <Logo className="text-white" />
       </header>
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-2 pb-12">
-        {unlocked ? (
+        {unlocked && inPerson ? (
+          invitation
+        ) : unlocked && canWatch ? (
           <>
             <PlayerLoader
               slug={slug}

@@ -14,7 +14,7 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/public/w
   if (!(await rateLimit("viewerPoll", meta.ip ?? "unknown")).success) return json({ error: "rate_limited" }, 429);
   const [stream, access] = await Promise.all([getPublicStream(slug), getViewerStream(slug)]);
   if (!stream || !access || !stream.scheduledAt) return json({ error: "not_found" }, 404);
-  const { ok } = await resolveViewerAccess(access, {
+  const { ok, attendance } = await resolveViewerAccess(access, {
     pass: request.cookies.get(accessCookieName(access.id))?.value,
     invite: request.cookies.get(inviteCookieName(access.id))?.value,
   });
@@ -26,6 +26,7 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/public/w
     url: watchUrl(slug),
     start: stream.scheduledAt,
     durationMin: stream.scheduledDurationMin ?? 60,
+    location: attendance === "in_person" ? stream.venue : null,
   });
   return new NextResponse(ics, {
     headers: {

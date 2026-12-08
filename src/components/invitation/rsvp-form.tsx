@@ -7,8 +7,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { MAX_PARTY_SIZE, type RsvpResponse, type RsvpView } from "@/lib/rsvp";
 
-const CHOICES: { value: RsvpResponse; label: string; icon: typeof Check }[] = [
-  { value: "yes", label: "I'll be watching", icon: Check },
+const choices = (inPerson: boolean): { value: RsvpResponse; label: string; icon: typeof Check }[] => [
+  { value: "yes", label: inPerson ? "I'll be there" : "I'll be watching", icon: Check },
   { value: "maybe", label: "Maybe", icon: HelpCircle },
   { value: "no", label: "Can't make it", icon: X },
 ];
@@ -20,7 +20,18 @@ const DONE: Record<RsvpResponse, string> = {
 };
 
 /** RSVP for guests with a personal link. Lives on the dark watch page. */
-export function RsvpForm({ slug, hostName, initial }: { slug: string; hostName: string; initial: RsvpView | null }) {
+export function RsvpForm({
+  slug,
+  hostName,
+  initial,
+  inPerson = false,
+}: {
+  slug: string;
+  hostName: string;
+  initial: RsvpView | null;
+  /** Worded for guests attending at the venue rather than watching online. */
+  inPerson?: boolean;
+}) {
   const [saved, setSaved] = useState<RsvpView | null>(initial);
   const [editing, setEditing] = useState(!initial);
   const [response, setResponse] = useState<RsvpResponse | null>(initial?.response ?? null);
@@ -66,8 +77,10 @@ export function RsvpForm({ slug, hostName, initial }: { slug: string; hostName: 
         </p>
         <p className="text-sm text-white/65">
           {saved.response === "no"
-            ? `We'll let ${host} know. You can still watch on this page if plans change.`
-            : `${saved.partySize && saved.partySize > 1 ? `${saved.partySize} of you watching. ` : ""}${host} will see your reply${saved.note ? " and your note" : ""}. Come back to this page when it's time.`}
+            ? inPerson
+              ? `We'll let ${host} know. You can change your reply here if plans change.`
+              : `We'll let ${host} know. You can still watch on this page if plans change.`
+            : `${saved.partySize && saved.partySize > 1 ? `${saved.partySize} of you ${inPerson ? "coming" : "watching"}. ` : ""}${host} will see your reply${saved.note ? " and your note" : ""}. ${inPerson ? "See you there!" : "Come back to this page when it's time."}`}
         </p>
         <button
           type="button"
@@ -83,9 +96,9 @@ export function RsvpForm({ slug, hostName, initial }: { slug: string; hostName: 
   return (
     <form onSubmit={submit} className="grid gap-4 rounded-2xl border border-white/10 bg-white/[0.05] p-5" noValidate>
       <fieldset className="grid gap-3">
-        <legend className="mb-1 text-sm font-semibold">Will you be watching?</legend>
+        <legend className="mb-1 text-sm font-semibold">{inPerson ? "Will you be there?" : "Will you be watching?"}</legend>
         <div className="grid gap-2 sm:grid-cols-3">
-          {CHOICES.map(({ value, label, icon: Icon }) => (
+          {choices(inPerson).map(({ value, label, icon: Icon }) => (
             <label
               key={value}
               className={cn(
@@ -112,7 +125,7 @@ export function RsvpForm({ slug, hostName, initial }: { slug: string; hostName: 
       {response && response !== "no" && (
         <div className="flex items-center justify-between gap-3 rounded-xl bg-white/[0.04] px-4 py-3">
           <span id={`${slug}-party`} className="text-sm text-white/80">
-            How many watching with you?
+            {inPerson ? "How many coming, including you?" : "How many watching with you?"}
           </span>
           <div className="flex items-center gap-3" role="group" aria-labelledby={`${slug}-party`}>
             <button

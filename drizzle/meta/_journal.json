@@ -50,6 +50,13 @@
       "when": 1796763838605,
       "tag": "0006_plans",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796767699294,
+      "tag": "0007_invitation_attendance",
+      "breakpoints": true
     }
   ]
 }

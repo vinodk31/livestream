@@ -2,7 +2,7 @@ import "server-only";
 import { randomInt } from "node:crypto";
 import { and, count, eq } from "drizzle-orm";
 import { planFor } from "@/lib/plans";
-import type { StreamFormInput } from "@/lib/validation/stream";
+import type { InvitationFormInput, StreamFormInput } from "@/lib/validation/stream";
 import { getDb } from "../db";
 import { streams, users, type Stream } from "../db/schema";
 import { audit } from "../audit";
@@ -75,9 +75,6 @@ export async function createStream(
           passcodeHash,
           chatEnabled: input.chatEnabled,
           recordingEnabled: input.recordingEnabled,
-          inviteTheme: input.inviteTheme,
-          inviteMessage: input.inviteMessage,
-          rsvpEnabled: input.rsvpEnabled,
           thumbnailUrl,
           scheduledAt: input.scheduledAt,
           scheduledDurationMin: input.scheduledAt ? input.scheduledDurationMin : null,
@@ -112,9 +109,6 @@ export async function updateStream(
       passcodeHash,
       chatEnabled: input.chatEnabled,
       recordingEnabled: input.recordingEnabled,
-      inviteTheme: input.inviteTheme,
-      inviteMessage: input.inviteMessage,
-      rsvpEnabled: input.rsvpEnabled,
       scheduledAt: input.scheduledAt,
       scheduledDurationMin: input.scheduledAt ? input.scheduledDurationMin : null,
       scheduledTz: input.scheduledAt ? input.scheduledTz : null,
@@ -130,6 +124,35 @@ export async function updateStream(
       privacy: input.privacy,
       passcodeChanged: input.privacy === "private" && input.passcode != null,
     },
+    ip: meta.ip,
+  });
+  return row!;
+}
+
+/** Owner saves the invitation design, message, venue and RSVP setting. */
+export async function updateInvitation(
+  streamId: string,
+  hostId: string,
+  input: InvitationFormInput,
+  meta: RequestMeta,
+): Promise<Stream> {
+  await getStreamForHost(streamId, hostId);
+  const [row] = await getDb()
+    .update(streams)
+    .set({
+      inviteTheme: input.inviteTheme,
+      inviteMessage: input.inviteMessage,
+      venue: input.venue,
+      rsvpEnabled: input.rsvpEnabled,
+    })
+    .where(and(eq(streams.id, streamId), eq(streams.hostId, hostId)))
+    .returning();
+  await audit({
+    action: "stream.invitation_updated",
+    actorId: hostId,
+    targetType: "stream",
+    targetId: streamId,
+    metadata: { theme: input.inviteTheme, rsvp: input.rsvpEnabled },
     ip: meta.ip,
   });
   return row!;

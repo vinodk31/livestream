@@ -44,6 +44,8 @@ const clean = (s: string) => s.replace(/\s+/g, " ").trim();
 // ---------- Guest list ----------
 
 export type GuestEntry = { name: string | null; email: string | null };
+export type Attendance = "online" | "in_person";
+export const ATTENDANCE = ["online", "in_person"] as const satisfies readonly Attendance[];
 
 /**
  * Parses one guest per line. Accepts "Name <email>", "Name, email", "email", or just "Name"
@@ -87,7 +89,7 @@ export function inviteLink(token: string): string {
   return `${env.appUrl}/i/${token}`;
 }
 
-function scheduleDetails(stream: Stream) {
+function scheduleDetails(stream: Stream, attendance: Attendance = "online") {
   if (!stream.scheduledAt) return { when: null, google: null, ics: null };
   const event = {
     title: stream.title,
@@ -95,6 +97,7 @@ function scheduleDetails(stream: Stream) {
     url: watchUrl(stream.slug),
     start: stream.scheduledAt,
     durationMin: stream.scheduledDurationMin ?? 60,
+    location: attendance === "in_person" ? stream.venue : null,
   };
   return {
     when: formatWhen(stream.scheduledAt, stream.scheduledTz),
@@ -109,9 +112,13 @@ async function ownerOf(stream: Stream) {
   return owner;
 }
 
-async function emailGuest(stream: Stream, hostName: string, invite: { id: string; token: string; name: string | null; email: string | null }) {
+async function emailGuest(
+  stream: Stream,
+  hostName: string,
+  invite: { id: string; token: string; name: string | null; email: string | null; attendance: Attendance },
+) {
   if (!invite.email) return;
-  const sched = scheduleDetails(stream);
+  const sched = scheduleDetails(stream, invite.attendance);
   // Personal link: the calendar entry carries it too, so the guest never needs a passcode.
   const link = inviteLink(invite.token);
   try {
@@ -128,6 +135,8 @@ async function emailGuest(stream: Stream, hostName: string, invite: { id: string
         theme: stream.inviteTheme,
         message: stream.inviteMessage,
         rsvp: stream.rsvpEnabled,
+        inPerson: invite.attendance === "in_person",
+        venue: stream.venue,
       }),
     );
     await getDb()
@@ -148,9 +157,10 @@ export async function addGuests(
   streamId: string,
   actorId: string,
   entries: GuestEntry[],
-  opts: { sendEmails: boolean },
+  opts: { sendEmails: boolean; attendance?: Attendance },
   meta: RequestMeta,
 ): Promise<{ added: number; skipped: number }> {
+  const attendance = opts.attendance ?? "online";
   if (entries.length === 0) throw new InviteError("no_valid_entries");
   const { stream } = await getStreamAccess(streamId, actorId).catch(() => {
     throw new InviteError("not_found");
@@ -166,7 +176,7 @@ export async function addGuests(
 
   const inserted = await db
     .insert(streamInvites)
-    .values(entries.map((e) => ({ streamId: stream.id, token: generateToken(18), name: e.name, email: e.email })))
+    .values(entries.map((e) => ({ streamId: stream.id, token: generateToken(18), name: e.name, email: e.email, attendance })))
     .onConflictDoNothing()
     .returning();
   if (opts.sendEmails) {
@@ -177,7 +187,7 @@ export async function addGuests(
     actorId,
     targetType: "stream",
     targetId: stream.id,
-    metadata: { added: inserted.length, emailed: opts.sendEmails },
+    metadata: { added: inserted.length, emailed: opts.sendEmails, attendance },
     ip: meta.ip,
   });
   return { added: inserted.length, skipped: entries.length - inserted.length };
@@ -199,6 +209,7 @@ export type GuestRow = {
   rsvpPartySize: number | null;
   rsvpNote: string | null;
   rsvpAt: Date | null;
+  attendance: Attendance;
   createdAt: Date;
 };
 
@@ -231,6 +242,7 @@ export async function listGuests(streamId: string, actorId: string): Promise<Gue
     rsvpPartySize: i.rsvpPartySize,
     rsvpNote: i.rsvpNote,
     rsvpAt: i.rsvpAt,
+    attendance: i.attendance,
     createdAt: i.createdAt,
   }));
 }
@@ -262,6 +274,22 @@ export async function setGuestRevoked(inviteId: string, actorId: string, revoked
     actorId,
     targetType: "stream",
     targetId: inv.streamId,
+    ip: meta.ip,
+  });
+}
+
+/** Switches a guest between watching online and attending in person. Their link stays the same. */
+export async function setGuestAttendance(inviteId: string, actorId: string, attendance: Attendance, meta: RequestMeta) {
+  if (!ATTENDANCE.includes(attendance)) throw new InviteError("not_found");
+  const { inv } = await guestFor(inviteId, actorId);
+  if (inv.attendance === attendance) return;
+  await getDb().update(streamInvites).set({ attendance }).where(eq(streamInvites.id, inv.id));
+  await audit({
+    action: "invite.guest_attendance",
+    actorId,
+    targetType: "stream",
+    targetId: inv.streamId,
+    metadata: { attendance },
     ip: meta.ip,
   });
 }
@@ -309,6 +337,8 @@ export async function notifyGuestsLive(streamId: string): Promise<number> {
           eq(streamInvites.streamId, streamId),
           isNotNull(streamInvites.email),
           isNull(streamInvites.revokedAt),
+          // In-person guests are at the venue; the live link isn't theirs.
+          eq(streamInvites.attendance, "online"),
           or(isNull(streamInvites.notifiedLiveAt), lt(streamInvites.notifiedLiveAt, new Date(Date.now() - 3_600_000))),
         ),
       );

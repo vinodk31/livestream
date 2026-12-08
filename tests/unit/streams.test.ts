@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { streamFormSchema } from "@/lib/validation/stream";
+import { invitationFormSchema, streamFormSchema } from "@/lib/validation/stream";
 import { detectImageType, resolveLocal } from "@/server/storage";
 import { generateSlug } from "@/server/streams/service";
 
@@ -17,18 +17,28 @@ describe("stream form validation", () => {
       scheduledAt: null,
       scheduledDurationMin: 60,
       scheduledTz: null,
-      inviteTheme: "classic",
-      inviteMessage: null,
-      rsvpEnabled: false,
     });
     expect(streamFormSchema.parse({ ...base, chatEnabled: "on" }).chatEnabled).toBe(true);
   });
 
   it("parses the invitation design, falling back to the classic card", () => {
-    const r = streamFormSchema.parse({ ...base, inviteTheme: "wedding", inviteMessage: "  Join us  ", rsvpEnabled: "on" });
-    expect(r).toMatchObject({ inviteTheme: "wedding", inviteMessage: "Join us", rsvpEnabled: true });
-    expect(streamFormSchema.parse({ ...base, inviteTheme: "nope" }).inviteTheme).toBe("classic");
-    expect(streamFormSchema.safeParse({ ...base, inviteMessage: "x".repeat(301) }).success).toBe(false);
+    const r = invitationFormSchema.parse({
+      inviteTheme: "wedding",
+      inviteMessage: "  Join us  ",
+      venue: "  Taj Palace, Delhi ",
+      rsvpEnabled: "on",
+    });
+    expect(r).toEqual({ inviteTheme: "wedding", inviteMessage: "Join us", venue: "Taj Palace, Delhi", rsvpEnabled: true });
+    expect(invitationFormSchema.parse({ inviteTheme: "nope", venue: "" })).toEqual({
+      inviteTheme: "classic",
+      inviteMessage: null,
+      venue: null,
+      rsvpEnabled: false,
+    });
+    expect(invitationFormSchema.safeParse({ inviteMessage: "x".repeat(301) }).success).toBe(false);
+    expect(invitationFormSchema.safeParse({ venue: "x".repeat(301) }).success).toBe(false);
+    // The stream form no longer carries invitation fields, so saving it can't reset them.
+    expect(streamFormSchema.parse({ ...base, inviteTheme: "wedding" })).not.toHaveProperty("inviteTheme");
   });
 
   it.each([

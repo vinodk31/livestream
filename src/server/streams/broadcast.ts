@@ -325,37 +325,51 @@ export function inviteCookieValue(streamId: string, inviteId: string): string {
   return `${inviteId}.${hmac(`invite:${streamId}:${inviteId}`)}`;
 }
 
-async function validInviteId(streamId: string, value: string | undefined): Promise<string | null> {
+async function validInvite(
+  streamId: string,
+  value: string | undefined,
+): Promise<{ id: string; attendance: "online" | "in_person" } | null> {
   if (!value) return null;
   const [inviteId, sig] = value.split(".");
   if (!inviteId || !sig || !/^[0-9a-f-]{36}$/i.test(inviteId)) return null;
   if (!safeEqual(sig, hmac(`invite:${streamId}:${inviteId}`))) return null;
   const [row] = await getDb()
-    .select({ id: streamInvites.id })
+    .select({ id: streamInvites.id, attendance: streamInvites.attendance })
     .from(streamInvites)
     .where(and(eq(streamInvites.id, inviteId), eq(streamInvites.streamId, streamId), isNull(streamInvites.revokedAt)))
     .limit(1);
-  return row?.id ?? null;
+  return row ?? null;
 }
+
+export type ViewerAccess = {
+  /** May open the page (the invitation, and the stream if `canWatch`). */
+  ok: boolean;
+  /** May watch the stream itself. In-person guests get the invitation and RSVP only. */
+  canWatch: boolean;
+  inviteId: string | null;
+  attendance: "online" | "in_person" | null;
+};
 
 /**
  * Who may watch:
  * - public / unlisted: anyone with the link
- * - private: the passcode cookie, or a personal invite
- * - invite: a personal invite only
- * Returns the invite used (if any) so joins can be attributed to the guest.
+ * - private: the passcode cookie, or a personal online invite
+ * - invite: a personal online invite only
+ * A personal in-person invite opens the invitation page (to RSVP and see the venue) but not
+ * the stream on private and invite-only events. Returns the invite used (if any) so joins
+ * can be attributed to the guest.
  */
-export async function resolveViewerAccess(
-  stream: ViewerStream,
-  cookies: ViewerCookies,
-): Promise<{ ok: boolean; inviteId: string | null }> {
-  const inviteId = await validInviteId(stream.id, cookies.invite);
-  if (stream.privacy === "public" || stream.privacy === "unlisted") return { ok: true, inviteId };
-  if (inviteId) return { ok: true, inviteId };
-  if (stream.privacy === "private" && stream.passcodeHash && cookies.pass) {
-    return { ok: safeEqual(cookies.pass, accessValue(stream.id, stream.passcodeHash)), inviteId: null };
-  }
-  return { ok: false, inviteId: null };
+export async function resolveViewerAccess(stream: ViewerStream, cookies: ViewerCookies): Promise<ViewerAccess> {
+  const invite = await validInvite(stream.id, cookies.invite);
+  const inviteId = invite?.id ?? null;
+  const attendance = invite?.attendance ?? null;
+  const passOk =
+    stream.privacy === "private" && !!stream.passcodeHash && !!cookies.pass
+      ? safeEqual(cookies.pass, accessValue(stream.id, stream.passcodeHash))
+      : false;
+  const openLink = stream.privacy === "public" || stream.privacy === "unlisted";
+  const canWatch = openLink || passOk || attendance === "online";
+  return { ok: canWatch || !!invite, canWatch, inviteId, attendance };
 }
 
 /** Loads the stream behind a public slug, hiding disabled streams and disabled hosts. */
@@ -394,7 +408,7 @@ export type ViewerState = { status: "idle" | "live" | "ended" | "locked" };
 export async function getViewerState(slug: string, cookies: ViewerCookies, meta: RequestMeta): Promise<ViewerState | null> {
   const stream = await getViewerStream(slug);
   if (!stream) return null;
-  if (!(await resolveViewerAccess(stream, cookies)).ok) return { status: "locked" };
+  if (!(await resolveViewerAccess(stream, cookies)).canWatch) return { status: "locked" };
   if (stream.status === "live" && (await sweepIfStale(stream.id, meta))) return { status: "ended" };
   return { status: stream.status };
 }
@@ -419,7 +433,7 @@ export async function joinAsViewer(
   const stream = await getViewerStream(slug);
   if (!stream) throw new BroadcastError("not_found");
   const access = await resolveViewerAccess(stream, cookies);
-  if (!access.ok) throw new BroadcastError("locked");
+  if (!access.canWatch) throw new BroadcastError("locked");
   if (stream.status !== "live" || (await sweepIfStale(stream.id, meta))) throw new BroadcastError("not_live");
   const session = await activeSession(stream.id);
   if (!session) throw new BroadcastError("not_live");

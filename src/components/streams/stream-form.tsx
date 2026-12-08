@@ -1,7 +1,8 @@
 "use client";
 
 import { useActionState, useId, useState } from "react";
-import { Check, Globe, ImagePlus, Link2, Loader2, Lock, MailCheck } from "lucide-react";
+import Link from "next/link";
+import { ArrowRight, Globe, ImagePlus, Link2, Loader2, Lock, Mail, MailCheck } from "lucide-react";
 import type { FormState } from "@/app/(auth)/actions";
 import { FormMessage } from "@/components/auth/form-parts";
 import { Button } from "@/components/ui/button";
@@ -11,10 +12,6 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import type { Privacy } from "@/lib/validation/stream";
-import { INVITE_THEMES, INVITE_THEME_IDS, inviteTheme, type InviteThemeId } from "@/lib/invite-themes";
-import { InvitationCard } from "@/components/invitation/invitation-card";
-import { CustomInviteNudge } from "@/components/invitation/custom-invite";
-import { customInviteHref } from "@/lib/custom-invite";
 
 const PRIVACY: { value: Privacy; icon: typeof Globe; label: string; hint: string }[] = [
   { value: "unlisted", icon: Link2, label: "Unlisted", hint: "Anyone with the link can watch" },
@@ -33,25 +30,7 @@ export type StreamFormDefaults = {
   /** ISO instant, if scheduled. */
   scheduledAt?: string | null;
   scheduledDurationMin?: number | null;
-  inviteTheme?: string;
-  inviteMessage?: string;
-  /** Existing cover photo (edit mode), for the preview. */
-  coverUrl?: string | null;
-  rsvpEnabled?: boolean;
 };
-
-/** How the invitation shows the start time, in the host's own time zone. */
-function formatWhen(d: Date | null): string | null {
-  if (!d || Number.isNaN(d.getTime())) return null;
-  return new Intl.DateTimeFormat(undefined, {
-    weekday: "long",
-    month: "long",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-    timeZoneName: "short",
-  }).format(d);
-}
 
 const DURATIONS = [30, 60, 90, 120, 180, 240];
 
@@ -84,24 +63,24 @@ export function StreamForm({
   action,
   mode,
   defaults = EMPTY,
-  hostName,
-  contactEmail = null,
+  next,
+  invitationHref,
+  submitLabel,
 }: {
   action: (prev: FormState, formData: FormData) => Promise<FormState>;
   mode: "create" | "edit";
   defaults?: StreamFormDefaults;
-  /** Shown on the invitation preview ("Hosted by …"). */
-  hostName: string;
-  /** Where "Need a custom invite?" requests go; the offer is hidden when unset. */
-  contactEmail?: string | null;
+  /** "invitation": after creating, continue in the Invitations tab. */
+  next?: "invitation";
+  /** Edit mode: link to this event's invitation and guest list. */
+  invitationHref?: string;
+  submitLabel?: string;
 }) {
   const [state, formAction, pending] = useActionState(action, { status: "idle" });
   const v = state.values;
   const [privacy, setPrivacy] = useState<Privacy>((v?.privacy as Privacy) || defaults.privacy);
   const [preview, setPreview] = useState<string | null>(null);
   const [title, setTitle] = useState(v?.title ?? defaults.title);
-  const [theme, setTheme] = useState<InviteThemeId>(inviteTheme(v?.inviteTheme ?? defaults.inviteTheme).id);
-  const [message, setMessage] = useState(v?.inviteMessage ?? defaults.inviteMessage ?? "");
   const [scheduledLocal, setScheduledLocal] = useState(
     () => v?.scheduledLocal ?? (defaults.scheduledAt ? toLocalInput(defaults.scheduledAt) : ""),
   );
@@ -124,6 +103,7 @@ export function StreamForm({
   return (
     <form action={formAction} className="grid gap-6" noValidate>
       <FormMessage state={state} />
+      {next && <input type="hidden" name="next" value={next} />}
 
       <div className="grid gap-2">
         <Label htmlFor={ids.title}>Title</Label>
@@ -253,99 +233,23 @@ export function StreamForm({
         </div>
       )}
 
-      <fieldset className="grid gap-4 rounded-2xl border bg-muted/40 p-4 sm:p-5">
-        <legend className="sr-only">Invitation</legend>
-        <div aria-hidden className="grid gap-0.5">
-          <p className="text-sm font-semibold">Invitation</p>
-          <p className="text-xs text-muted-foreground">
-            Guests see this card on their link before you go live, then the same link plays the stream.
-          </p>
-        </div>
-        <div role="radiogroup" aria-label="Invitation design" className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-          {INVITE_THEME_IDS.map((id) => {
-            const t = INVITE_THEMES[id];
-            const on = theme === id;
-            return (
-              <label
-                key={id}
-                className={cn(
-                  "group relative flex cursor-pointer flex-col overflow-hidden rounded-xl border bg-background text-left transition-all has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50",
-                  on
-                    ? "border-foreground ring-1 ring-foreground"
-                    : "hover:-translate-y-0.5 hover:shadow-md motion-reduce:hover:translate-y-0",
-                )}
-              >
-                <input
-                  type="radio"
-                  name="inviteTheme"
-                  value={id}
-                  checked={on}
-                  onChange={() => setTheme(id)}
-                  className="sr-only"
-                />
-                <span className="flex h-14 items-center justify-center" style={{ background: t.envelope }} aria-hidden>
-                  <span
-                    className="grid h-10 w-8 place-items-center rounded-[4px] shadow-sm"
-                    style={{ background: t.paper, border: `1px solid ${t.accent}66` }}
-                  >
-                    <span className="h-px w-4" style={{ background: t.accent }} />
-                  </span>
-                </span>
-                <span className="px-2.5 py-2">
-                  <span className="block text-xs font-semibold">{t.label}</span>
-                  <span className="block text-[11px] text-muted-foreground">{t.occasion}</span>
-                </span>
-                {on && (
-                  <span
-                    className="absolute top-1.5 right-1.5 grid size-5 place-items-center rounded-full bg-foreground text-background"
-                    aria-hidden
-                  >
-                    <Check className="size-3" />
-                  </span>
-                )}
-              </label>
-            );
-          })}
-        </div>
-        <CustomInviteNudge href={customInviteHref(contactEmail, { title, theme: INVITE_THEMES[theme].label })} />
-        <div className="grid gap-2">
-          <Label htmlFor={`${uid}-msg`}>
-            Message on the card <span className="font-normal text-muted-foreground">(optional)</span>
-          </Label>
-          <Textarea
-            id={`${uid}-msg`}
-            name="inviteMessage"
-            maxLength={300}
-            rows={2}
-            value={message}
-            onChange={(e) => setMessage(e.target.value)}
-            placeholder={INVITE_THEMES[theme].defaultMessage}
-            aria-invalid={fe.inviteMessage ? true : undefined}
-          />
-          <FieldError id={`${uid}-msg-err`} errors={fe.inviteMessage} />
-        </div>
-        <Switch
-          id={`${uid}-rsvp`}
-          name="rsvpEnabled"
-          defaultChecked={v ? v.rsvpEnabled === "on" : (defaults.rsvpEnabled ?? true)}
-          label="Ask guests to RSVP"
-          description="Guests with a personal link can say if they'll watch, and leave you a note."
-        />
-        <div className="grid gap-2">
-          <p className="text-xs font-medium text-muted-foreground">Preview</p>
-          <div className="flex justify-center rounded-xl bg-neutral-950 bg-[radial-gradient(70%_60%_at_50%_30%,oklch(0.63_0.24_29/0.35),transparent_70%)] p-5 sm:p-8">
-            <InvitationCard
-              theme={theme}
-              title={title.trim() || "Your event"}
-              hostName={hostName}
-              when={formatWhen(scheduledDate)}
-              message={message}
-              coverUrl={preview ?? defaults.coverUrl ?? null}
-              className="max-w-sm"
-            />
-          </div>
-        </div>
-      </fieldset>
+      {invitationHref && (
+        <Link
+          href={invitationHref}
+          className="group flex items-center gap-3 rounded-2xl border bg-muted/40 p-4 transition-colors hover:bg-muted"
+        >
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-live to-amber-500 text-white">
+            <Mail className="size-5" aria-hidden />
+          </span>
+          <span className="grid gap-0.5 text-sm">
+            <span className="font-semibold">Invitation, venue & guest list</span>
+            <span className="text-xs text-muted-foreground">
+              Design the card, choose who attends in person or online, and track RSVPs in the Invitations tab.
+            </span>
+          </span>
+          <ArrowRight className="ml-auto size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden />
+        </Link>
+      )}
 
       <fieldset className="grid gap-2">
         <legend className="mb-2 text-sm font-medium">Who can watch?</legend>
@@ -418,7 +322,7 @@ export function StreamForm({
 
       <Button type="submit" disabled={pending} className="w-full sm:w-fit">
         {pending && <Loader2 className="animate-spin" aria-hidden />}
-        {mode === "create" ? "Create stream" : "Save changes"}
+        {submitLabel ?? (mode === "create" ? "Create stream" : "Save changes")}
       </Button>
     </form>
   );

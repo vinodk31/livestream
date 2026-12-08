@@ -1,8 +1,7 @@
-import { legalDetails } from "@/lib/site";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, CircleCheck, Download, Eye, Radio } from "lucide-react";
+import { ArrowLeft, CircleCheck, Download, Eye, Mail, Radio } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -22,7 +21,6 @@ import { streamMembers, users } from "@/server/db/schema";
 import { and, eq } from "drizzle-orm";
 import { planFor } from "@/lib/plans";
 import { formatWhen } from "@/lib/calendar";
-import { GuestManager } from "@/components/invites/guest-manager";
 import { CohostManager } from "@/components/invites/cohost-manager";
 import { LeaveStreamButton } from "@/components/invites/leave-stream-button";
 import { qrSvg, watchUrl } from "@/server/streams/share";
@@ -133,7 +131,7 @@ export default async function StreamDetailsPage({ params, searchParams }: PagePr
               <CardTitle>Share with viewers</CardTitle>
               <CardDescription>
                 {stream.privacy === "invite"
-                  ? "Invite only: this link shows guests a locked page. Send each guest their personal link from the Guests list below."
+                  ? "Invite only: this link shows guests a locked page. Send each guest their personal link from the Invitations tab."
                   : stream.privacy === "private"
                     ? "Viewers need this link and the passcode, or a personal invite link. No account or app needed."
                     : "Anyone with this link can watch. No account or app needed."}
@@ -173,34 +171,22 @@ export default async function StreamDetailsPage({ params, searchParams }: PagePr
             <CardHeader>
               <CardTitle>Guests & RSVPs</CardTitle>
               <CardDescription>
-                Invite people with a personal link. They&apos;ll get a &ldquo;we&apos;re live&rdquo; email when the broadcast
-                starts.
+                The invitation card, venue and guest list live in the Invitations tab.
               </CardDescription>
             </CardHeader>
-            <CardContent>
-              <GuestManager
-                streamId={stream.id}
-                streamTitle={stream.title}
-                hostName={owner?.name ?? user.name}
-                rsvpEnabled={stream.rsvpEnabled}
-                emailInvites={planFor(owner).emailInvites}
-                inviteOnly={stream.privacy === "invite"}
-                guests={guests.map((g) => ({
-                  id: g.id,
-                  name: g.name,
-                  email: g.email,
-                  link: g.link,
-                  emailedAt: g.emailedAt?.toISOString() ?? null,
-                  emailError: g.emailError,
-                  firstOpenedAt: g.firstOpenedAt?.toISOString() ?? null,
-                  openCount: g.openCount,
-                  revokedAt: g.revokedAt?.toISOString() ?? null,
-                  watched: g.watched,
-                  rsvp: g.rsvp,
-                  rsvpPartySize: g.rsvpPartySize,
-                  rsvpNote: g.rsvpNote,
-                }))}
-              />
+            <CardContent className="grid gap-4">
+              {guests.length > 0 && (
+                <p className="text-sm text-muted-foreground">
+                  {guests.length} {guests.length === 1 ? "guest" : "guests"} ·{" "}
+                  {guests.filter((g) => !g.revokedAt && g.attendance === "in_person").length} in person ·{" "}
+                  {guests.filter((g) => !g.revokedAt && g.rsvp === "yes").length} going
+                </p>
+              )}
+              <Button asChild variant="outline" className="w-fit rounded-full">
+                <Link href={`/invitations/${stream.id}`}>
+                  <Mail aria-hidden /> {guests.length ? "Manage invitation & guests" : "Design invitation & add guests"}
+                </Link>
+              </Button>
             </CardContent>
           </Card>
 
@@ -224,13 +210,13 @@ export default async function StreamDetailsPage({ params, searchParams }: PagePr
           {isOwner && (
             <Card>
               <CardHeader>
-                <CardTitle>Event & invitation</CardTitle>
+                <CardTitle>Event settings</CardTitle>
                 <CardDescription>Changes apply immediately, even while live.</CardDescription>
               </CardHeader>
               <CardContent>
                 <StreamForm
                   mode="edit"
-                  contactEmail={legalDetails().email}
+                  invitationHref={`/invitations/${stream.id}`}
                   action={updateStreamAction.bind(null, stream.id)}
                   defaults={{
                     title: stream.title,
@@ -241,12 +227,7 @@ export default async function StreamDetailsPage({ params, searchParams }: PagePr
                     hasPasscode: stream.passcodeHash != null,
                     scheduledAt: stream.scheduledAt?.toISOString() ?? null,
                     scheduledDurationMin: stream.scheduledDurationMin,
-                    inviteTheme: stream.inviteTheme,
-                    inviteMessage: stream.inviteMessage ?? "",
-                    rsvpEnabled: stream.rsvpEnabled,
-                    coverUrl: stream.thumbnailUrl,
                   }}
-                  hostName={owner?.name ?? user.name}
                 />
               </CardContent>
             </Card>
