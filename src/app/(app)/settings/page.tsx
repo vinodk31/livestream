@@ -3,6 +3,9 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ChangePasswordForm, DeleteAccountForm, ProfileForm, RevokeSessionsForm } from "@/components/settings/settings-forms";
 import { PLANS } from "@/lib/plans";
+import { legalDetails } from "@/lib/site";
+import { displayCurrency } from "@/server/currency";
+import { UpgradePanel } from "@/components/pricing/upgrade-panel";
 import { countActiveSessions } from "@/server/account/service";
 import { requireUser } from "@/server/auth/session";
 import { getReferralSummary } from "@/server/invites/service";
@@ -20,8 +23,11 @@ const SECTIONS = [
 
 export const metadata: Metadata = { title: "Settings" };
 
-export default async function SettingsPage() {
-  const user = await requireUser("/settings");
+export default async function SettingsPage({ searchParams }: PageProps<"/settings">) {
+  const { upgrade } = await searchParams;
+  const wanted = upgrade === "basic" || upgrade === "plus" ? upgrade : undefined;
+  const user = await requireUser(wanted ? `/settings?upgrade=${wanted}#plan` : "/settings");
+  const currency = await displayCurrency();
   const [activeSessions, referrals] = await Promise.all([countActiveSessions(user.id), getReferralSummary(user.id)]);
   const plan = PLANS[user.plan];
 
@@ -100,15 +106,30 @@ export default async function SettingsPage() {
               <CardTitle className="flex items-center gap-2">
                 Plan <Badge variant="secondary">{plan.name}</Badge>
               </CardTitle>
-              <CardDescription>Paid plans are coming soon.</CardDescription>
+              <CardDescription>
+                {user.planExpiresAt
+                  ? `Your ${plan.name} plan runs until ${user.planExpiresAt.toISOString().slice(0, 10)}, then your account goes back to Free. Nothing is deleted.`
+                  : user.plan === "free"
+                    ? "Upgrade for bigger audiences, email invitations and recordings you can download."
+                    : `You're on ${plan.name}.`}
+              </CardDescription>
             </CardHeader>
-            <CardContent>
+            <CardContent className="grid gap-6">
               <ul className="grid gap-1 text-sm text-muted-foreground sm:grid-cols-2">
-                <li>{plan.monthlyStreamHours} streaming hours per month</li>
                 <li>Up to {plan.maxConcurrentViewers} viewers at once</li>
+                <li>{plan.emailInvites ? "Email invitations" : "Invite by link and WhatsApp"}</li>
+                <li>Replays kept {plan.recordingRetentionDays} days</li>
+                <li>{plan.recordingDownload ? "Download recordings" : "Watch replays online"}</li>
+                <li>{plan.monthlyStreamHours} streaming hours per month</li>
                 <li>Up to {plan.maxStreams} streams</li>
-                <li>Recordings kept {plan.recordingRetentionDays} days</li>
               </ul>
+              <UpgradePanel
+                current={user.plan}
+                currency={currency}
+                accountEmail={user.email}
+                contactEmail={legalDetails().email}
+                highlight={wanted}
+              />
             </CardContent>
           </Card>
 

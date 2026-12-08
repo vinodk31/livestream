@@ -1,3 +1,4 @@
+import { effectivePlanId, type PlanId } from "@/lib/plans";
 import "server-only";
 import { cache } from "react";
 import { cookies } from "next/headers";
@@ -14,7 +15,9 @@ export type CurrentUser = {
   name: string;
   email: string;
   role: "host" | "admin";
-  plan: "free" | "pro";
+  /** The plan in effect now (an expired event pass reads as "free"). */
+  plan: PlanId;
+  planExpiresAt: Date | null;
   emailVerified: boolean;
 };
 
@@ -38,7 +41,8 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
     name: user.name,
     email: user.email,
     role: user.role,
-    plan: user.plan,
+    plan: effectivePlanId(user),
+    planExpiresAt: effectivePlanId(user) === "free" ? null : user.planExpiresAt,
     emailVerified: user.emailVerifiedAt != null,
   };
 });

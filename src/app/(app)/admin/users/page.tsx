@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { ActionButton } from "@/components/admin/action-button";
+import { PlanControl } from "@/components/admin/plan-control";
+import { effectivePlanId, PLANS } from "@/lib/plans";
 import { FilterTabs, Pager, SearchBox, buildHref, one } from "@/components/admin/admin-toolbar";
 import { formatRelative } from "@/lib/format";
 import { listUsers } from "@/server/admin/service";
@@ -43,6 +45,12 @@ export default async function AdminUsers({ searchParams }: PageProps<"/admin/use
                     {u.role === "admin" && <Badge>Admin</Badge>}
                     {u.disabledAt && <Badge variant="destructive">Disabled</Badge>}
                     {!u.emailVerifiedAt && <Badge variant="outline">Unverified</Badge>}
+                    {effectivePlanId(u, now) !== "free" && (
+                      <Badge variant="secondary">
+                        {PLANS[effectivePlanId(u, now)].name}
+                        {u.planExpiresAt ? ` until ${u.planExpiresAt.toISOString().slice(0, 10)}` : ""}
+                      </Badge>
+                    )}
                   </div>
                   <span className="truncate text-muted-foreground">{u.email}</span>
                   <span className="text-xs text-muted-foreground">
@@ -51,26 +59,29 @@ export default async function AdminUsers({ searchParams }: PageProps<"/admin/use
                     {u.disabledReason ? ` · reason: ${u.disabledReason}` : ""}
                   </span>
                 </div>
-                {u.id !== me.id && u.role !== "admin" && (
-                  <div className="flex flex-wrap gap-2">
-                    {!u.emailVerifiedAt && <ActionButton label="Mark verified" run={verifyUserAction.bind(null, u.id)} />}
-                    {u.disabledAt ? (
-                      <ActionButton label="Enable" run={enableUserAction.bind(null, u.id)} />
-                    ) : (
+                <div className="flex flex-wrap items-center gap-2">
+                  <PlanControl userId={u.id} email={u.email} plan={effectivePlanId(u, now)} />
+                  {u.id !== me.id && u.role !== "admin" && (
+                    <>
+                      {!u.emailVerifiedAt && <ActionButton label="Mark verified" run={verifyUserAction.bind(null, u.id)} />}
+                      {u.disabledAt ? (
+                        <ActionButton label="Enable" run={enableUserAction.bind(null, u.id)} />
+                      ) : (
+                        <ActionButton
+                          label="Disable"
+                          askReason={`Disable ${u.email}? They'll be signed out and their live streams ended. Reason (optional):`}
+                          run={disableUserAction.bind(null, u.id)}
+                        />
+                      )}
                       <ActionButton
-                        label="Disable"
-                        askReason={`Disable ${u.email}? They'll be signed out and their live streams ended. Reason (optional):`}
-                        run={disableUserAction.bind(null, u.id)}
+                        label="Delete"
+                        variant="destructive"
+                        confirmText={`Permanently delete ${u.email} and all their streams and recordings? This can't be undone.`}
+                        run={deleteUserAction.bind(null, u.id)}
                       />
-                    )}
-                    <ActionButton
-                      label="Delete"
-                      variant="destructive"
-                      confirmText={`Permanently delete ${u.email} and all their streams and recordings? This can't be undone.`}
-                      run={deleteUserAction.bind(null, u.id)}
-                    />
-                  </div>
-                )}
+                    </>
+                  )}
+                </div>
               </li>
             ))}
             {rows.length === 0 && <li className="px-4 py-10 text-center text-sm text-muted-foreground">No users match.</li>}

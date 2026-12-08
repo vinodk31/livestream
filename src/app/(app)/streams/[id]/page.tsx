@@ -20,7 +20,7 @@ import { listCohosts, listGuests } from "@/server/invites/service";
 import { getDb } from "@/server/db";
 import { streamMembers, users } from "@/server/db/schema";
 import { and, eq } from "drizzle-orm";
-import { PLANS } from "@/lib/plans";
+import { planFor } from "@/lib/plans";
 import { formatWhen } from "@/lib/calendar";
 import { GuestManager } from "@/components/invites/guest-manager";
 import { CohostManager } from "@/components/invites/cohost-manager";
@@ -51,7 +51,7 @@ export default async function StreamDetailsPage({ params, searchParams }: PagePr
     listGuests(stream.id, user.id),
     isOwner ? listCohosts(stream.id, user.id) : Promise.resolve([]),
     getDb()
-      .select({ name: users.name, plan: users.plan })
+      .select({ name: users.name, plan: users.plan, planExpiresAt: users.planExpiresAt })
       .from(users)
       .where(eq(users.id, stream.hostId))
       .then((r) => r[0]),
@@ -183,6 +183,7 @@ export default async function StreamDetailsPage({ params, searchParams }: PagePr
                 streamTitle={stream.title}
                 hostName={owner?.name ?? user.name}
                 rsvpEnabled={stream.rsvpEnabled}
+                emailInvites={planFor(owner).emailInvites}
                 inviteOnly={stream.privacy === "invite"}
                 guests={guests.map((g) => ({
                   id: g.id,
@@ -215,6 +216,7 @@ export default async function StreamDetailsPage({ params, searchParams }: PagePr
                 configured={isRecordingConfigured()}
                 recordingEnabled={stream.recordingEnabled}
                 canDelete={isOwner}
+                canDownload={planFor(owner).recordingDownload}
               />
             </CardContent>
           </Card>
@@ -271,7 +273,7 @@ export default async function StreamDetailsPage({ params, searchParams }: PagePr
               <CardContent>
                 <CohostManager
                   streamId={stream.id}
-                  max={PLANS[owner?.plan ?? "free"].maxCohostsPerStream}
+                  max={planFor(owner).maxCohostsPerStream}
                   cohosts={cohosts.map((c) => ({
                     id: c.id,
                     email: c.email,

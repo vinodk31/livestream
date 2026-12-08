@@ -201,7 +201,14 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
             <ul className="grid gap-1 text-sm text-muted-foreground">
               <li>Up to {plan.maxConcurrentViewers} viewers at once</li>
               <li>Recordings kept {plan.recordingRetentionDays} days</li>
+              {user.planExpiresAt && <li>Plan runs until {user.planExpiresAt.toISOString().slice(0, 10)}</li>}
             </ul>
+            {user.plan !== "plus" && (
+              <Link href="/settings#plan" className="text-sm font-medium text-live underline-offset-4 hover:underline">
+                {user.plan === "free" ? "Need more viewers or email invites? See plans" : "Want to download recordings? See Plus"}{" "}
+                →
+              </Link>
+            )}
           </CardContent>
         </Card>
       </div>

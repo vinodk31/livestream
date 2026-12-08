@@ -10,7 +10,11 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/recordin
   const { sessionId } = await ctx.params;
   try {
     const links = await recordingLinks(sessionId, user.id);
-    const target = request.nextUrl.searchParams.get("download") ? links.download : links.watch;
+    const wantsDownload = Boolean(request.nextUrl.searchParams.get("download"));
+    if (wantsDownload && !links.canDownload) {
+      return json({ error: "upgrade_required", message: "Downloading recordings is part of the Plus plan." }, 403);
+    }
+    const target = wantsDownload ? links.download : links.watch;
     if (!target) return json({ error: "not_configured" }, 503);
     const res = NextResponse.redirect(target);
     res.headers.set("Cache-Control", "no-store");

@@ -31,9 +31,12 @@ import { SiteHeader } from "@/components/marketing/site-header";
 import { LivePreview } from "@/components/marketing/live-preview";
 import { CustomInviteFlipCard } from "@/components/invitation/custom-invite";
 import { InvitationDeck } from "@/components/invitation/invitation-deck";
+import { PricingTable } from "@/components/pricing/pricing-table";
+import { displayCurrency } from "@/server/currency";
 import { customInviteHref } from "@/lib/custom-invite";
 import { Button } from "@/components/ui/button";
 import { PLANS } from "@/lib/plans";
+import { EVENT_PASS_DAYS } from "@/lib/pricing";
 import { SITE_DESCRIPTION, SITE_NAME, legalDetails, siteUrl } from "@/lib/site";
 import { cn } from "@/lib/utils";
 
@@ -98,11 +101,15 @@ const FAQ = [
   },
   {
     q: "How many people can watch?",
-    a: `Up to ${PLANS.free.maxConcurrentViewers} at once on the free plan. Larger audiences will be part of a paid plan.`,
+    a: `Up to ${PLANS.free.maxConcurrentViewers} at once on Free, ${PLANS.basic.maxConcurrentViewers} on Basic and ${PLANS.plus.maxConcurrentViewers} on Plus. Planning something bigger? Get in touch.`,
   },
   {
-    q: "Is it really free?",
-    a: "Yes, while we're in beta. If we introduce paid plans, existing streams keep working and we'll tell you before anything changes.",
+    q: "Do I need a subscription?",
+    a: `No. Free is free for good. For one big day, buy an event pass: Basic or Plus for ${EVENT_PASS_DAYS} days, no renewal. Hosts who stream every week can pay monthly instead.`,
+  },
+  {
+    q: "Can I keep the video?",
+    a: `Everyone can watch the replay online (${PLANS.free.recordingRetentionDays} days on Free, ${PLANS.basic.recordingRetentionDays} on Basic, ${PLANS.plus.recordingRetentionDays} on Plus). Downloading the recording to keep is part of Plus.`,
   },
   {
     q: "Do you show ads or sell my data?",
@@ -112,7 +119,7 @@ const FAQ = [
 
 export default async function Home({ searchParams }: PageProps<"/">) {
   const { deleted } = await searchParams;
-  const free = PLANS.free;
+  const currency = await displayCurrency();
   const nonce = (await headers()).get("x-nonce") ?? undefined;
   const host = new URL(siteUrl()).host;
   const jsonLd = {
@@ -161,7 +168,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
                   <span className="absolute inline-flex size-full animate-ping rounded-full bg-live opacity-75 motion-reduce:animate-none" />
                   <span className="relative inline-flex size-2 rounded-full bg-live" />
                 </span>
-                Free during beta · no card needed
+                Free to start · no card needed
               </p>
               <h1
                 className="il-enter text-[2.75rem] leading-[1.02] font-semibold tracking-tight text-balance sm:text-6xl lg:text-7xl"
@@ -472,55 +479,18 @@ export default async function Home({ searchParams }: PageProps<"/">) {
         </section>
 
         {/* ---------- Pricing ---------- */}
-        <section
-          id="pricing"
-          aria-labelledby="pricing-heading"
-          className="scroll-mt-16 border-y bg-[oklch(0.985_0.006_60)]"
-        >
-          <div className="mx-auto grid max-w-6xl items-center gap-12 px-4 py-20 sm:py-28 lg:grid-cols-2">
-            <div className="il-reveal text-center lg:text-left">
+        <section id="pricing" aria-labelledby="pricing-heading" className="scroll-mt-16 border-y bg-[oklch(0.985_0.006_60)]">
+          <div className="mx-auto grid max-w-6xl gap-12 px-4 py-20 sm:py-28">
+            <div className="il-reveal mx-auto max-w-2xl text-center">
               <p className="text-sm font-medium text-live">Pricing</p>
-              <h2 id="pricing-heading" className="mt-3 text-3xl font-semibold tracking-tight sm:text-5xl">
-                Free while we&apos;re <span className="font-serif font-normal italic">in beta</span>
+              <h2 id="pricing-heading" className="mt-3 text-3xl font-semibold tracking-tight text-balance sm:text-5xl">
+                Pay for the day, <span className="font-serif font-normal italic">not the year</span>
               </h2>
-              <p className="mx-auto mt-4 max-w-md text-lg text-muted-foreground lg:mx-0">
-                No card, no trial clock. If paid plans arrive later, we&apos;ll tell you well before anything changes.
+              <p className="mx-auto mt-4 max-w-lg text-lg text-muted-foreground">
+                Start free. For a bigger event, get a one-off event pass. Streaming every week? Go monthly.
               </p>
             </div>
-
-            <div className="il-reveal relative mx-auto w-full max-w-md overflow-hidden rounded-3xl p-px" style={stagger(1)}>
-              <div aria-hidden className="il-ring" />
-              <div className="relative rounded-[calc(1.5rem-1px)] bg-card p-8">
-                <div className="flex items-baseline justify-between">
-                  <h3 className="text-lg font-semibold">Free</h3>
-                  <span className="rounded-full bg-live/10 px-2.5 py-1 text-xs font-medium text-live">Beta</span>
-                </div>
-                <p className="mt-4 flex items-baseline gap-1">
-                  <span className="text-5xl font-semibold tracking-tight">$0</span>
-                  <span className="text-muted-foreground">/ month</span>
-                </p>
-                <ul className="mt-8 space-y-3 text-sm">
-                  {[
-                    `Up to ${free.maxConcurrentViewers} viewers at once`,
-                    `${free.monthlyStreamHours} hours of streaming a month`,
-                    `Replays kept for ${free.recordingRetentionDays} days`,
-                    `Guest lists of up to ${free.maxGuestsPerStream}`,
-                    `${free.maxCohostsPerStream} co-hosts per stream`,
-                    "No ads on your streams",
-                  ].map((item) => (
-                    <li key={item} className="flex items-start gap-3">
-                      <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-live/10">
-                        <Check className="size-3.5 text-live" aria-hidden />
-                      </span>
-                      {item}
-                    </li>
-                  ))}
-                </ul>
-                <Button size="lg" variant="live" asChild className="mt-8 h-12 w-full text-base">
-                  <Link href="/register">Create your free account</Link>
-                </Button>
-              </div>
-            </div>
+            <PricingTable currency={currency} />
           </div>
         </section>
 

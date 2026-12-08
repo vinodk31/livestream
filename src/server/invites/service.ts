@@ -2,7 +2,7 @@ import "server-only";
 import { randomInt } from "node:crypto";
 import { and, desc, eq, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import { z } from "zod";
-import { PLANS } from "@/lib/plans";
+import { planFor } from "@/lib/plans";
 import { buildIcs, formatWhen, googleCalendarUrl } from "@/lib/calendar";
 import { getDb } from "../db";
 import { accountInvites, streamInvites, streamMembers, streams, users, type Stream } from "../db/schema";
@@ -30,7 +30,9 @@ export class InviteError extends Error {
       | "wrong_account"
       | "already_member"
       | "invite_only_signup"
-      | "no_valid_entries",
+      | "no_valid_entries"
+      /** The owner's plan doesn't include this (e.g. email invites on Free). */
+      | "upgrade_required",
   ) {
     super(code);
   }
@@ -159,7 +161,8 @@ export async function addGuests(
     .select({ n: sql<number>`count(*)`.mapWith(Number) })
     .from(streamInvites)
     .where(eq(streamInvites.streamId, stream.id));
-  if (n + entries.length > PLANS[owner.plan].maxGuestsPerStream) throw new InviteError("limit_reached");
+  if (n + entries.length > planFor(owner).maxGuestsPerStream) throw new InviteError("limit_reached");
+  if (opts.sendEmails && entries.some((e) => e.email) && !planFor(owner).emailInvites) throw new InviteError("upgrade_required");
 
   const inserted = await db
     .insert(streamInvites)
@@ -245,7 +248,9 @@ async function guestFor(inviteId: string, actorId: string) {
 export async function resendGuestInvite(inviteId: string, actorId: string): Promise<void> {
   const { inv, stream } = await guestFor(inviteId, actorId);
   if (inv.revokedAt || !inv.email) return;
-  await emailGuest(stream, (await ownerOf(stream)).name, inv);
+  const owner = await ownerOf(stream);
+  if (!planFor(owner).emailInvites) throw new InviteError("upgrade_required");
+  await emailGuest(stream, owner.name, inv);
 }
 
 /** Revoked links stop working on the next page load or join. */
@@ -295,6 +300,7 @@ export async function notifyGuestsLive(streamId: string): Promise<number> {
     const [stream] = await db.select().from(streams).where(eq(streams.id, streamId)).limit(1);
     if (!stream) return 0;
     const owner = await ownerOf(stream);
+    if (!planFor(owner).emailInvites) return 0; // Free: guests use their link / WhatsApp
     const due = await db
       .select()
       .from(streamInvites)
@@ -337,7 +343,7 @@ export async function inviteCohost(streamId: string, ownerId: string, rawEmail: 
   if (owner.email.toLowerCase() === email) throw new InviteError("self");
   const db = getDb();
   const existing = await db.select({ id: streamMembers.id }).from(streamMembers).where(eq(streamMembers.streamId, stream.id));
-  if (existing.length >= PLANS[owner.plan].maxCohostsPerStream) throw new InviteError("limit_reached");
+  if (existing.length >= planFor(owner).maxCohostsPerStream) throw new InviteError("limit_reached");
   const [member] = await db
     .insert(streamMembers)
     .values({ streamId: stream.id, email, token: generateToken(18), invitedById: ownerId })
