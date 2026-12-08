@@ -49,6 +49,7 @@ export const reportReason = pgEnum("report_reason", [
   "copyright",
   "other",
 ]);
+export const rsvpResponse = pgEnum("rsvp_response", ["yes", "maybe", "no"]);
 export const reportStatus = pgEnum("report_status", ["open", "dismissed", "actioned"]);
 
 // ---------- Users & auth ----------
@@ -160,6 +161,12 @@ export const streams = pgTable(
     scheduledDurationMin: integer("scheduled_duration_min"),
     /** IANA time zone the host scheduled in, used to word emails ("7:00 PM IST"). */
     scheduledTz: varchar("scheduled_tz", { length: 64 }),
+    /** Invitation card design (see src/lib/invite-themes.ts). */
+    inviteTheme: varchar("invite_theme", { length: 24 }).notNull().default("classic"),
+    /** Personal note printed on the invitation, e.g. "Join us as we celebrate…". */
+    inviteMessage: text("invite_message"),
+    /** Whether guests with a personal link are asked to RSVP. */
+    rsvpEnabled: boolean("rsvp_enabled").notNull().default(true),
     ...timestamps,
   },
   (t) => [
@@ -244,6 +251,13 @@ export const streamInvites = pgTable(
     lastOpenedAt: timestamp("last_opened_at", { withTimezone: true }),
     openCount: integer("open_count").notNull().default(0),
     revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    /** The guest's RSVP, if they answered. */
+    rsvp: rsvpResponse("rsvp"),
+    /** How many people are watching with them (including themselves). */
+    rsvpPartySize: integer("rsvp_party_size"),
+    /** Optional note to the host. */
+    rsvpNote: varchar("rsvp_note", { length: 500 }),
+    rsvpAt: timestamp("rsvp_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [

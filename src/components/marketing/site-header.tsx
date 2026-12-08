@@ -30,6 +30,13 @@ export async function SiteHeader({ tone = "light" }: { tone?: "light" | "dark" }
             asChild
             className={cn("hidden md:inline-flex", dark && "text-white/80 hover:bg-white/10 hover:text-white")}
           >
+            <Link href="/#invitations">Invitations</Link>
+          </Button>
+          <Button
+            variant="ghost"
+            asChild
+            className={cn("hidden md:inline-flex", dark && "text-white/80 hover:bg-white/10 hover:text-white")}
+          >
             <Link href="/#pricing">Pricing</Link>
           </Button>
           {session ? (

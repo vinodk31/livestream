@@ -36,6 +36,7 @@ import {
   sendAccountInvites,
   setGuestRevoked,
 } from "@/server/invites/service";
+import { RsvpError, submitRsvp, summarizeRsvps } from "@/server/invites/rsvp";
 import { setupTestDb } from "../support/db";
 import { createFakeLiveKit } from "../support/fake-livekit";
 
@@ -73,7 +74,11 @@ const tokenOf = (link: string) => link.split("/i/")[1]!;
 
 describe("guest list", () => {
   it("adds guests with personal links and emails them, with a calendar file when scheduled", async () => {
-    const s = await createStream(ownerId, form({ scheduledAt: "2026-12-20T13:30:00Z", scheduledDurationMin: "120", scheduledTz: "Asia/Kolkata" }), meta);
+    const s = await createStream(
+      ownerId,
+      form({ scheduledAt: "2026-12-20T13:30:00Z", scheduledDurationMin: "120", scheduledTz: "Asia/Kolkata" }),
+      meta,
+    );
     const { entries } = parseGuestList("Asha <asha@example.com>\nbob@example.com\nGrandma");
     expect(await addGuests(s.id, ownerId, entries, { sendEmails: true }, meta)).toEqual({ added: 3, skipped: 0 });
 
@@ -96,7 +101,10 @@ describe("guest list", () => {
     expect(ics?.content).toContain(asha.link); // calendar entry opens their personal link
 
     // Re-adding the same email is skipped.
-    expect(await addGuests(s.id, ownerId, [{ name: null, email: "ASHA@example.com" }], { sendEmails: false }, meta)).toEqual({ added: 0, skipped: 1 });
+    expect(await addGuests(s.id, ownerId, [{ name: null, email: "ASHA@example.com" }], { sendEmails: false }, meta)).toEqual({
+      added: 0,
+      skipped: 1,
+    });
   });
 
   it("enforces the plan's guest limit and hides the list from strangers", async () => {
@@ -106,7 +114,9 @@ describe("guest list", () => {
     await expect(addGuests(s.id, ownerId, many, { sendEmails: false }, meta)).rejects.toMatchObject({ code: "limit_reached" });
     const stranger = await makeUser("S", "s@example.com");
     await expect(listGuests(s.id, stranger)).rejects.toMatchObject({ code: "not_found" });
-    await expect(addGuests(s.id, stranger, [{ name: "x", email: null }], { sendEmails: false }, meta)).rejects.toMatchObject({ code: "not_found" });
+    await expect(addGuests(s.id, stranger, [{ name: "x", email: null }], { sendEmails: false }, meta)).rejects.toMatchObject({
+      code: "not_found",
+    });
   });
 });
 
@@ -171,6 +181,73 @@ describe("invite links and access", () => {
   });
 });
 
+describe("rsvp", () => {
+  async function withGuests(rsvpEnabled: boolean) {
+    const s = await createStream(ownerId, form({ rsvpEnabled: rsvpEnabled ? "on" : undefined, inviteTheme: "wedding" }), meta);
+    await addGuests(
+      s.id,
+      ownerId,
+      [
+        { name: "Asha", email: null },
+        { name: "Bob", email: null },
+        { name: "Cy", email: null },
+      ],
+      { sendEmails: false },
+      meta,
+    );
+    return { s, guests: await listGuests(s.id, ownerId) };
+  }
+
+  it("records, changes and summarises replies", async () => {
+    const { s, guests } = await withGuests(true);
+    expect(s.inviteTheme).toBe("wedding");
+    const [a, b, c] = guests.sort((x, y) => x.name!.localeCompare(y.name!));
+    expect(await submitRsvp(s.id, a!.id, { response: "yes", partySize: 3, note: "Can't wait" })).toEqual({
+      response: "yes",
+      partySize: 3,
+      note: "Can't wait",
+    });
+    await submitRsvp(s.id, b!.id, { response: "maybe", partySize: 1, note: null });
+    await submitRsvp(s.id, b!.id, { response: "no", partySize: null, note: "Sorry!" }); // changed their mind
+
+    const after = await listGuests(s.id, ownerId);
+    const byName = Object.fromEntries(after.map((g) => [g.name, g]));
+    expect(byName.Asha).toMatchObject({ rsvp: "yes", rsvpPartySize: 3, rsvpNote: "Can't wait" });
+    expect(byName.Asha!.rsvpAt).toBeInstanceOf(Date);
+    expect(byName.Bob).toMatchObject({ rsvp: "no", rsvpPartySize: null, rsvpNote: "Sorry!" });
+    expect(byName.Cy).toMatchObject({ rsvp: null });
+    expect(summarizeRsvps(after)).toEqual({ yes: 1, maybe: 0, no: 1, pending: 1, watchingCount: 3 });
+
+    // Revoked guests can't reply and drop out of the summary.
+    await setGuestRevoked(c!.id, ownerId, true, meta);
+    await expect(submitRsvp(s.id, c!.id, { response: "yes", partySize: 1, note: null })).rejects.toBeInstanceOf(RsvpError);
+    expect(summarizeRsvps(await listGuests(s.id, ownerId)).pending).toBe(0);
+  });
+
+  it("is closed when the host turns RSVPs off, and invites can't answer for another stream", async () => {
+    const { s, guests } = await withGuests(false);
+    await expect(submitRsvp(s.id, guests[0]!.id, { response: "yes", partySize: 1, note: null })).rejects.toMatchObject({
+      code: "closed",
+    });
+    const other = await withGuests(true);
+    await expect(submitRsvp(other.s.id, guests[0]!.id, { response: "yes", partySize: 1, note: null })).rejects.toMatchObject({
+      code: "not_found",
+    });
+  });
+
+  it("sends the themed invitation email", async () => {
+    const s = await createStream(
+      ownerId,
+      form({ rsvpEnabled: "on", inviteTheme: "birthday", inviteMessage: "Cake at 5!" }),
+      meta,
+    );
+    await addGuests(s.id, ownerId, [{ name: "Asha", email: "asha@example.com" }], { sendEmails: true }, meta);
+    const mail = sentEmails.find((m) => m.to === "asha@example.com")!;
+    expect(mail.html).toContain("Cake at 5!");
+    expect(mail.html).toContain("RSVP &amp; watch");
+  });
+});
+
 describe("we're live notifications", () => {
   it("emails non-revoked guests with an email, at most once an hour", async () => {
     const s = await createStream(ownerId, form(), meta);
@@ -193,7 +270,10 @@ describe("we're live notifications", () => {
     expect(sentEmails[0]!.subject).toMatch(/^🔴 Live now: Family wedding$/);
     expect(await notifyGuestsLive(s.id)).toBe(0);
 
-    await t.db.update(streamInvites).set({ notifiedLiveAt: new Date(Date.now() - 2 * 3_600_000) }).where(eq(streamInvites.streamId, s.id));
+    await t.db
+      .update(streamInvites)
+      .set({ notifiedLiveAt: new Date(Date.now() - 2 * 3_600_000) })
+      .where(eq(streamInvites.streamId, s.id));
     expect(await notifyGuestsLive(s.id)).toBe(1);
   });
 });
@@ -289,7 +369,11 @@ describe("join HearthLive", () => {
 
   it("emails invitations, skips existing members, and credits the inviter on sign-up", async () => {
     await makeUser("Existing", "existing@example.com");
-    const res = await sendAccountInvites(ownerId, ["friend@example.com", "existing@example.com", "bad", "FRIEND@example.com"], meta);
+    const res = await sendAccountInvites(
+      ownerId,
+      ["friend@example.com", "existing@example.com", "bad", "FRIEND@example.com"],
+      meta,
+    );
     expect(res).toMatchObject({ sent: 1, failed: [], alreadyMembers: ["existing@example.com"] });
     expect(sentEmails.at(-1)!.text).toMatch(/\/register\?ref=[a-z0-9]{8}/);
     expect((await getReferralSummary(ownerId)).pending.map((p) => p.email)).toEqual(["friend@example.com"]);

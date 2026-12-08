@@ -29,9 +29,12 @@ import {
 import { SiteFooter } from "@/components/marketing/site-footer";
 import { SiteHeader } from "@/components/marketing/site-header";
 import { LivePreview } from "@/components/marketing/live-preview";
+import { CustomInviteFlipCard } from "@/components/invitation/custom-invite";
+import { InvitationDeck } from "@/components/invitation/invitation-deck";
+import { customInviteHref } from "@/lib/custom-invite";
 import { Button } from "@/components/ui/button";
 import { PLANS } from "@/lib/plans";
-import { SITE_DESCRIPTION, SITE_NAME, siteUrl } from "@/lib/site";
+import { SITE_DESCRIPTION, SITE_NAME, legalDetails, siteUrl } from "@/lib/site";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { alternates: { canonical: "/" } };
@@ -264,6 +267,43 @@ export default async function Home({ searchParams }: PageProps<"/">) {
                   </div>
                 </article>
               ))}
+            </div>
+          </div>
+        </section>
+
+        {/* ---------- Invitations ---------- */}
+        <section
+          id="invitations"
+          aria-labelledby="invitations-heading"
+          className="scroll-mt-16 overflow-hidden border-t bg-[oklch(0.985_0.006_60)]"
+        >
+          <div className="mx-auto grid max-w-6xl items-center gap-14 px-4 py-20 sm:py-28 lg:grid-cols-[1fr_1.1fr]">
+            <div className="il-reveal grid gap-6">
+              <p className="text-sm font-medium text-live">Invitations</p>
+              <h2 id="invitations-heading" className="-mt-3 text-3xl font-semibold tracking-tight text-balance sm:text-5xl">
+                Invite them like it&apos;s <span className="font-serif font-normal italic">in person</span>
+              </h2>
+              <p className="max-w-lg text-lg leading-relaxed text-muted-foreground">
+                Pick a card, add your words and send each guest their own link. It opens like an envelope, they RSVP in a tap, and
+                on the day the same link plays your stream.
+              </p>
+              <ul className="grid gap-2 text-sm">
+                {[
+                  "Five designs for weddings, birthdays, memorials and services",
+                  "RSVPs, headcount and notes in one list",
+                  "Send by email or WhatsApp",
+                ].map((t) => (
+                  <li key={t} className="flex items-center gap-2">
+                    <Check className="size-4 text-live" aria-hidden /> {t}
+                  </li>
+                ))}
+              </ul>
+              <div className="max-w-md">
+                <CustomInviteFlipCard href={customInviteHref(legalDetails().email)} />
+              </div>
+            </div>
+            <div className="il-reveal" style={stagger(1)}>
+              <InvitationDeck />
             </div>
           </div>
         </section>

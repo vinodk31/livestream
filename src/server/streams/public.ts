@@ -16,6 +16,10 @@ export type PublicStream = {
   chatEnabled: boolean;
   scheduledAt: Date | null;
   scheduledDurationMin: number | null;
+  scheduledTz: string | null;
+  inviteTheme: string;
+  inviteMessage: string | null;
+  rsvpEnabled: boolean;
 };
 
 /** Looks up a stream for anonymous viewers. Disabled streams and disabled hosts are invisible. */
@@ -34,6 +38,10 @@ export async function getPublicStream(slug: string): Promise<PublicStream | null
       hostName: users.name,
       scheduledAt: streams.scheduledAt,
       scheduledDurationMin: streams.scheduledDurationMin,
+      scheduledTz: streams.scheduledTz,
+      inviteTheme: streams.inviteTheme,
+      inviteMessage: streams.inviteMessage,
+      rsvpEnabled: streams.rsvpEnabled,
     })
     .from(streams)
     .innerJoin(users, eq(users.id, streams.hostId))

@@ -23,6 +23,8 @@ export type PlayerProps = {
   /** Name from the guest's personal invite, used as their chat name. */
   guestName?: string | null;
   schedule?: { startsAt: string; icsUrl: string; googleUrl: string } | null;
+  /** Shown instead of the waiting screen until the host goes live (the invitation and RSVP). */
+  invitation?: React.ReactNode;
 };
 
 const NAME_KEY = "il_viewer_name";
@@ -49,6 +51,7 @@ export function Player({
   replay,
   guestName,
   schedule,
+  invitation,
 }: PlayerProps) {
   const [status, setStatus] = useState<Status>(initialStatus);
   const [phase, setPhase] = useState<Phase>(initialStatus === "ended" ? "ended" : "waiting");
@@ -334,6 +337,10 @@ export function Player({
       </div>
     );
   }
+
+  // Before the host goes live, the page is the invitation. Polling above still runs, so it
+  // switches to the stream on its own.
+  if (invitation && phase === "waiting" && status === "idle") return <>{invitation}</>;
 
   const waitIcon = (icon: React.ReactNode, ping = false) => (
     <div className="relative mb-1 grid size-16 place-items-center rounded-full border border-white/15 bg-white/[0.06] backdrop-blur">

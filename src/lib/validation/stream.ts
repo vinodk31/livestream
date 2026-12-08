@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { INVITE_THEME_IDS } from "@/lib/invite-themes";
 
 export const PRIVACY_OPTIONS = ["public", "unlisted", "private", "invite"] as const;
 export type Privacy = (typeof PRIVACY_OPTIONS)[number];
@@ -26,6 +27,15 @@ export const streamFormSchema = z
       .transform((v) => v || null),
     chatEnabled: checkbox,
     recordingEnabled: checkbox,
+    /** Invitation design; anything unknown falls back to the default. */
+    inviteTheme: z.enum(INVITE_THEME_IDS).catch("classic"),
+    inviteMessage: z
+      .string()
+      .trim()
+      .max(300, "Keep the invitation message under 300 characters")
+      .nullish()
+      .transform((v) => v || null),
+    rsvpEnabled: checkbox,
     /** ISO instant computed in the browser from the host's local date/time. Empty = not scheduled. */
     scheduledAt: z
       .string()

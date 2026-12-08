@@ -1,3 +1,4 @@
+import { legalDetails } from "@/lib/site";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -170,7 +171,7 @@ export default async function StreamDetailsPage({ params, searchParams }: PagePr
 
           <Card id="guests">
             <CardHeader>
-              <CardTitle>Guests</CardTitle>
+              <CardTitle>Guests & RSVPs</CardTitle>
               <CardDescription>
                 Invite people with a personal link. They&apos;ll get a &ldquo;we&apos;re live&rdquo; email when the broadcast
                 starts.
@@ -179,6 +180,9 @@ export default async function StreamDetailsPage({ params, searchParams }: PagePr
             <CardContent>
               <GuestManager
                 streamId={stream.id}
+                streamTitle={stream.title}
+                hostName={owner?.name ?? user.name}
+                rsvpEnabled={stream.rsvpEnabled}
                 inviteOnly={stream.privacy === "invite"}
                 guests={guests.map((g) => ({
                   id: g.id,
@@ -191,6 +195,9 @@ export default async function StreamDetailsPage({ params, searchParams }: PagePr
                   openCount: g.openCount,
                   revokedAt: g.revokedAt?.toISOString() ?? null,
                   watched: g.watched,
+                  rsvp: g.rsvp,
+                  rsvpPartySize: g.rsvpPartySize,
+                  rsvpNote: g.rsvpNote,
                 }))}
               />
             </CardContent>
@@ -215,12 +222,13 @@ export default async function StreamDetailsPage({ params, searchParams }: PagePr
           {isOwner && (
             <Card>
               <CardHeader>
-                <CardTitle>Details</CardTitle>
+                <CardTitle>Event & invitation</CardTitle>
                 <CardDescription>Changes apply immediately, even while live.</CardDescription>
               </CardHeader>
               <CardContent>
                 <StreamForm
                   mode="edit"
+                  contactEmail={legalDetails().email}
                   action={updateStreamAction.bind(null, stream.id)}
                   defaults={{
                     title: stream.title,
@@ -231,7 +239,12 @@ export default async function StreamDetailsPage({ params, searchParams }: PagePr
                     hasPasscode: stream.passcodeHash != null,
                     scheduledAt: stream.scheduledAt?.toISOString() ?? null,
                     scheduledDurationMin: stream.scheduledDurationMin,
+                    inviteTheme: stream.inviteTheme,
+                    inviteMessage: stream.inviteMessage ?? "",
+                    rsvpEnabled: stream.rsvpEnabled,
+                    coverUrl: stream.thumbnailUrl,
                   }}
+                  hostName={owner?.name ?? user.name}
                 />
               </CardContent>
             </Card>

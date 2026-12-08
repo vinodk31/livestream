@@ -4,7 +4,8 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { Logo, LogoMark } from "@/components/logo";
 import { InviteOnlyGate, PasscodeGate } from "@/components/live/passcode-gate";
-import { googleCalendarUrl } from "@/lib/calendar";
+import { formatWhen, googleCalendarUrl } from "@/lib/calendar";
+import { InvitationStage } from "@/components/invitation/invitation-stage";
 import { getDb } from "@/server/db";
 import { streamInvites } from "@/server/db/schema";
 import { eq } from "drizzle-orm";
@@ -50,10 +51,15 @@ export default async function WatchPage({ params }: PageProps<"/watch/[slug]">) 
     invite: jar.get(inviteCookieName(access.id))?.value,
   });
   const replay = unlocked && stream.status === "ended" ? await getLatestReplay(stream.id).catch(() => null) : null;
-  const guestName = inviteId
-    ? ((await getDb().select({ name: streamInvites.name }).from(streamInvites).where(eq(streamInvites.id, inviteId)))[0]?.name ??
-      null)
+  const guest = inviteId
+    ? ((
+        await getDb()
+          .select({ name: streamInvites.name, rsvp: streamInvites.rsvp, partySize: streamInvites.rsvpPartySize, note: streamInvites.rsvpNote })
+          .from(streamInvites)
+          .where(eq(streamInvites.id, inviteId))
+      )[0] ?? null)
     : null;
+  const guestName = guest?.name ?? null;
   const schedule =
     unlocked && stream.scheduledAt
       ? {
@@ -68,6 +74,31 @@ export default async function WatchPage({ params }: PageProps<"/watch/[slug]">) 
           }),
         }
       : null;
+
+  // Before the stream starts, the page is the invitation (and RSVP for guests with a personal link).
+  const invitation =
+    unlocked && stream.status === "idle" ? (
+      <InvitationStage
+        card={{
+          theme: stream.inviteTheme,
+          title: stream.title,
+          hostName: stream.hostName,
+          when: stream.scheduledAt ? formatWhen(stream.scheduledAt, stream.scheduledTz) : null,
+          message: stream.inviteMessage,
+          guestName,
+          coverUrl: stream.thumbnailUrl,
+        }}
+        schedule={schedule}
+        rsvp={
+          guest && stream.rsvpEnabled
+            ? {
+                slug,
+                initial: guest.rsvp ? { response: guest.rsvp, partySize: guest.partySize, note: guest.note } : null,
+              }
+            : null
+        }
+      />
+    ) : null;
 
   return (
     <div className="relative isolate flex min-h-svh flex-col overflow-hidden bg-neutral-950 text-white">
@@ -99,6 +130,7 @@ export default async function WatchPage({ params }: PageProps<"/watch/[slug]">) 
               }
               guestName={guestName}
               schedule={schedule}
+              invitation={invitation}
             />
             {stream.description && (
               <p className="mt-4 max-w-3xl rounded-2xl border border-white/10 bg-white/[0.04] p-4 text-sm leading-relaxed whitespace-pre-line text-white/80">
