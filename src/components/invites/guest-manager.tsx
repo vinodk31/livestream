@@ -2,15 +2,36 @@
 
 import { useActionState, useState, useTransition } from "react";
 import Link from "next/link";
-import { Check, Copy, Loader2, MailWarning, MessageCircle, Quote, RotateCcw, Send, Trash2, UserX } from "lucide-react";
+import {
+  ArrowLeftRight,
+  Check,
+  Copy,
+  Loader2,
+  MailWarning,
+  MapPin,
+  MessageCircle,
+  MonitorPlay,
+  Quote,
+  RotateCcw,
+  Send,
+  Trash2,
+  UserX,
+} from "lucide-react";
 import type { FormState } from "@/app/(auth)/actions";
-import { addGuestsAction, removeGuestAction, resendGuestAction, revokeGuestAction } from "@/app/(app)/streams/actions";
+import {
+  addGuestsAction,
+  removeGuestAction,
+  resendGuestAction,
+  revokeGuestAction,
+  setGuestAttendanceAction,
+} from "@/app/(app)/streams/actions";
 import { FormMessage } from "@/components/auth/form-parts";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { formatRelative } from "@/lib/format";
+import { cn } from "@/lib/utils";
 
 export type GuestView = {
   id: string;
@@ -26,6 +47,7 @@ export type GuestView = {
   rsvp: "yes" | "maybe" | "no" | null;
   rsvpPartySize: number | null;
   rsvpNote: string | null;
+  attendance: "online" | "in_person";
 };
 
 const RSVP_BADGE = {
@@ -35,16 +57,23 @@ const RSVP_BADGE = {
 } as const;
 
 /** Opens WhatsApp (app or web) with a ready-to-send personal invitation. */
-function whatsappHref(g: GuestView, title: string, hostName: string): string {
+export function whatsappHref(g: Pick<GuestView, "name" | "link" | "attendance">, title: string, hostName: string, venue?: string | null): string {
   const hi = g.name ? `Hi ${g.name}! ` : "Hi! ";
-  const text = `${hi}${hostName} would love you to join "${title}" live. Here's your personal invitation (just tap, no app needed): ${g.link}`;
+  const text =
+    g.attendance === "in_person"
+      ? `${hi}${hostName} would love to see you at "${title}"${venue ? ` (${venue})` : ""}. Here's your personal invitation, please RSVP: ${g.link}`
+      : `${hi}${hostName} would love you to join "${title}" live. Here's your personal invitation (just tap, no app needed): ${g.link}`;
   return `https://wa.me/?text=${encodeURIComponent(text)}`;
 }
+
+const goingPeople = (gs: GuestView[]) => gs.filter((g) => g.rsvp === "yes").reduce((n, g) => n + (g.rsvpPartySize ?? 1), 0);
 
 function RsvpSummary({ guests }: { guests: GuestView[] }) {
   const active = guests.filter((g) => !g.revokedAt);
   const count = (r: GuestView["rsvp"]) => active.filter((g) => g.rsvp === r).length;
-  const people = active.filter((g) => g.rsvp === "yes").reduce((n, g) => n + (g.rsvpPartySize ?? 1), 0);
+  const people = goingPeople(active);
+  const inPerson = active.filter((g) => g.attendance === "in_person");
+  const online = active.filter((g) => g.attendance === "online");
   const tiles = [
     { label: "Going", value: count("yes"), hint: people > count("yes") ? `${people} people` : undefined, tone: "text-success" },
     { label: "Maybe", value: count("maybe"), tone: "text-foreground" },
@@ -52,17 +81,43 @@ function RsvpSummary({ guests }: { guests: GuestView[] }) {
     { label: "No reply yet", value: count(null), tone: "text-muted-foreground" },
   ];
   return (
-    <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-      {tiles.map((t) => (
-        <div key={t.label} className="rounded-xl bg-muted/60 p-3">
-          <dt className="text-xs text-muted-foreground">{t.label}</dt>
-          <dd className={`text-2xl font-semibold tabular-nums ${t.tone}`}>
-            {t.value}
-            {t.hint && <span className="ml-1.5 text-xs font-normal text-muted-foreground">· {t.hint}</span>}
-          </dd>
-        </div>
-      ))}
-    </dl>
+    <div className="grid gap-2">
+      <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {tiles.map((t) => (
+          <div key={t.label} className="rounded-xl bg-muted/60 p-3">
+            <dt className="text-xs text-muted-foreground">{t.label}</dt>
+            <dd className={`text-2xl font-semibold tabular-nums ${t.tone}`}>
+              {t.value}
+              {t.hint && <span className="ml-1.5 text-xs font-normal text-muted-foreground">· {t.hint}</span>}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      {inPerson.length > 0 && (
+        <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+          <span className="inline-flex items-center gap-1">
+            <MapPin className="size-3.5" aria-hidden /> In person: {inPerson.length} invited ·{" "}
+            <strong className="font-medium text-foreground">{goingPeople(inPerson)} coming</strong>
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <MonitorPlay className="size-3.5" aria-hidden /> Online: {online.length} invited ·{" "}
+            <strong className="font-medium text-foreground">{goingPeople(online)} watching</strong>
+          </span>
+        </p>
+      )}
+    </div>
+  );
+}
+
+function AttendanceBadge({ attendance }: { attendance: GuestView["attendance"] }) {
+  return attendance === "in_person" ? (
+    <Badge variant="outline" className="gap-1 border-amber-500/40 text-amber-700 dark:text-amber-300">
+      <MapPin aria-hidden /> In person
+    </Badge>
+  ) : (
+    <Badge variant="outline" className="gap-1">
+      <MonitorPlay aria-hidden /> Online
+    </Badge>
   );
 }
 
@@ -125,6 +180,7 @@ export function GuestManager({
   emailInvites = true,
   guests,
   inviteOnly,
+  venue = null,
 }: {
   streamId: string;
   streamTitle: string;
@@ -134,8 +190,11 @@ export function GuestManager({
   emailInvites?: boolean;
   guests: GuestView[];
   inviteOnly: boolean;
+  /** Event venue, quoted in in-person WhatsApp messages. */
+  venue?: string | null;
 }) {
   const [state, action, pending] = useActionState(addGuestsAction.bind(null, streamId), { status: "idle" } as FormState);
+  const [attendance, setAttendance] = useState<GuestView["attendance"]>("online");
   const now = new Date();
   const opened = guests.filter((g) => g.firstOpenedAt).length;
   const watched = guests.filter((g) => g.watched).length;
@@ -155,10 +214,47 @@ export function GuestManager({
             placeholder={"One per line:\nPriya Sharma <priya@example.com>\narjun@example.com\nGrandma (link only, no email)"}
           />
           <p className="text-xs text-muted-foreground">
-            Each guest gets a personal link: one tap to watch{inviteOnly ? "" : ", no passcode needed"}. Names without an email
-            get a link you can send yourself (WhatsApp, SMS).
+            Each guest gets a personal link. Names without an email get a link you can send yourself (WhatsApp, SMS).
           </p>
         </div>
+        <fieldset className="grid gap-2">
+          <legend className="mb-1 text-sm font-medium">These guests will…</legend>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {(
+              [
+                {
+                  id: "online",
+                  icon: MonitorPlay,
+                  label: "Watch online",
+                  hint: `RSVP plus the live link${inviteOnly ? "" : ", no passcode needed"}`,
+                },
+                { id: "in_person", icon: MapPin, label: "Attend in person", hint: "RSVP and the venue. No stream link." },
+              ] as const
+            ).map(({ id, icon: Icon, label, hint }) => (
+              <label
+                key={id}
+                className={cn(
+                  "flex cursor-pointer items-start gap-2.5 rounded-lg border p-3 transition-colors has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50",
+                  attendance === id ? "border-primary bg-accent" : "hover:bg-accent/50",
+                )}
+              >
+                <input
+                  type="radio"
+                  name="attendance"
+                  value={id}
+                  checked={attendance === id}
+                  onChange={() => setAttendance(id)}
+                  className="sr-only"
+                />
+                <Icon className="mt-0.5 size-4 shrink-0" aria-hidden />
+                <span className="grid gap-0.5">
+                  <span className="text-sm font-medium">{label}</span>
+                  <span className="text-xs text-muted-foreground">{hint}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
         <div className="flex flex-wrap items-center gap-4">
           {emailInvites ? (
             <label className="flex items-center gap-2 text-sm">
@@ -194,6 +290,7 @@ export function GuestManager({
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-medium">{g.name ?? g.email}</span>
                     {g.name && g.email && <span className="truncate text-muted-foreground">{g.email}</span>}
+                    <AttendanceBadge attendance={g.attendance} />
                     {rsvpEnabled && g.rsvp && !g.revokedAt && (
                       <Badge className={RSVP_BADGE[g.rsvp].className}>
                         {RSVP_BADGE[g.rsvp].label}
@@ -240,7 +337,7 @@ export function GuestManager({
                   {!g.revokedAt && <CopyLink link={g.link} />}
                   {!g.revokedAt && (
                     <Button variant="outline" size="sm" asChild>
-                      <a href={whatsappHref(g, streamTitle, hostName)} target="_blank" rel="noopener noreferrer">
+                      <a href={whatsappHref(g, streamTitle, hostName, venue)} target="_blank" rel="noopener noreferrer">
                         <MessageCircle aria-hidden /> WhatsApp
                       </a>
                     </Button>
@@ -252,6 +349,11 @@ export function GuestManager({
                       run={() => resendGuestAction(streamId, g.id)}
                     />
                   )}
+                  <RowAction
+                    label={g.attendance === "in_person" ? "Make online" : "Make in person"}
+                    icon={<ArrowLeftRight aria-hidden />}
+                    run={() => setGuestAttendanceAction(streamId, g.id, g.attendance === "in_person" ? "online" : "in_person")}
+                  />
                   {g.revokedAt ? (
                     <RowAction
                       label="Restore"

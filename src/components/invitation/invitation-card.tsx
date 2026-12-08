@@ -1,3 +1,4 @@
+import { MapPin } from "lucide-react";
 import { LogoMark } from "@/components/logo";
 import { inviteTheme, type InviteTheme } from "@/lib/invite-themes";
 import { cn } from "@/lib/utils";
@@ -12,6 +13,9 @@ export type InvitationCardProps = {
   /** Personal greeting ("Dear Grandma,") for guests with their own link. */
   guestName?: string | null;
   coverUrl?: string | null;
+  /** In-person guests see where to go instead of "Watch live". */
+  inPerson?: boolean;
+  venue?: string | null;
   className?: string;
 };
 
@@ -93,7 +97,18 @@ function Ornament({ theme }: { theme: InviteTheme }) {
  * The invitation itself: a paper card in the chosen design. Pure markup, so it renders on the
  * server (guest page) and in the browser (host's live preview) alike.
  */
-export function InvitationCard({ theme: themeId, title, hostName, when, message, guestName, coverUrl, className }: InvitationCardProps) {
+export function InvitationCard({
+  theme: themeId,
+  title,
+  hostName,
+  when,
+  message,
+  guestName,
+  coverUrl,
+  inPerson,
+  venue,
+  className,
+}: InvitationCardProps) {
   const theme = inviteTheme(themeId);
   return (
     <article
@@ -135,9 +150,16 @@ export function InvitationCard({ theme: themeId, title, hostName, when, message,
         <p className="mt-4 max-w-xs font-serif text-lg leading-snug italic" style={{ color: theme.ink }}>
           {message?.trim() || theme.defaultMessage}
         </p>
-        <p className="mt-auto inline-flex items-center gap-1.5 pt-7 text-[11px] tracking-[0.16em] uppercase" style={{ color: theme.muted }}>
-          <LogoMark className="size-3.5" /> Watch live on HearthLive
-        </p>
+        {inPerson ? (
+          <p className="mt-auto inline-flex max-w-xs items-start gap-1.5 pt-7 text-sm font-medium" style={{ color: theme.ink }}>
+            <MapPin className="mt-0.5 size-4 shrink-0" style={{ color: theme.accent }} aria-hidden />
+            <span className="break-words">{venue?.trim() || "Venue to be announced"}</span>
+          </p>
+        ) : (
+          <p className="mt-auto inline-flex items-center gap-1.5 pt-7 text-[11px] tracking-[0.16em] uppercase" style={{ color: theme.muted }}>
+            <LogoMark className="size-3.5" /> Watch live on HearthLive
+          </p>
+        )}
       </div>
     </article>
   );

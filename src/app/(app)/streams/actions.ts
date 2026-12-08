@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import type { FormState } from "@/app/(auth)/actions";
 import type { FieldErrors } from "@/lib/validation/auth";
-import { streamFormSchema } from "@/lib/validation/stream";
+import { invitationFormSchema, streamFormSchema } from "@/lib/validation/stream";
 import { getCurrentUser } from "@/server/auth/session";
 import { rateLimit } from "@/server/rate-limit";
 import { getRequestMeta } from "@/server/request";
@@ -19,7 +19,9 @@ import {
   removeCohost,
   removeGuest,
   resendGuestInvite,
+  setGuestAttendance,
   setGuestRevoked,
+  type Attendance,
 } from "@/server/invites/service";
 import {
   StreamError,
@@ -27,6 +29,7 @@ import {
   deleteStream,
   resetStreamLink,
   setThumbnail,
+  updateInvitation,
   updateStream,
 } from "@/server/streams/service";
 
@@ -45,9 +48,6 @@ function formValues(formData: FormData): Record<string, string> {
     privacy: str(formData, "privacy"),
     chatEnabled: str(formData, "chatEnabled"),
     recordingEnabled: str(formData, "recordingEnabled"),
-    inviteTheme: str(formData, "inviteTheme"),
-    inviteMessage: str(formData, "inviteMessage"),
-    rsvpEnabled: str(formData, "rsvpEnabled"),
     scheduledAt: str(formData, "scheduledAt"),
     scheduledLocal: str(formData, "scheduledLocal"),
     scheduledDurationMin: str(formData, "scheduledDurationMin"),
@@ -109,7 +109,9 @@ export async function createStreamAction(_prev: FormState, formData: FormData): 
   }
   revalidatePath("/streams");
   revalidatePath("/dashboard");
-  redirect(`/streams/${id}?created=1`);
+  revalidatePath("/invitations");
+  // Started from the Invitations tab: carry on there to design the card and add guests.
+  redirect(str(formData, "next") === "invitation" ? `/invitations/${id}?created=1` : `/streams/${id}?created=1`);
 }
 
 export async function updateStreamAction(streamId: string, _prev: FormState, formData: FormData): Promise<FormState> {
@@ -128,7 +130,34 @@ export async function updateStreamAction(streamId: string, _prev: FormState, for
   }
   revalidatePath(`/streams/${streamId}`);
   revalidatePath("/streams");
+  revalidatePath(`/invitations/${streamId}`);
+  revalidatePath("/invitations");
   return { status: "success", message: "Changes saved.", values };
+}
+
+export async function updateInvitationAction(streamId: string, _prev: FormState, formData: FormData): Promise<FormState> {
+  const user = await getCurrentUser();
+  if (!user) return SIGNED_OUT;
+  const values = {
+    inviteTheme: str(formData, "inviteTheme"),
+    inviteMessage: str(formData, "inviteMessage"),
+    venue: str(formData, "venue"),
+    rsvpEnabled: str(formData, "rsvpEnabled"),
+  };
+  const parsed = invitationFormSchema.safeParse(values);
+  if (!parsed.success) {
+    return { status: "error", fieldErrors: z.flattenError(parsed.error).fieldErrors as FieldErrors, values };
+  }
+  if (!(await rateLimit("streamWrite", user.id)).success) return { ...TOO_MANY, values };
+  try {
+    await updateInvitation(streamId, user.id, parsed.data, await getRequestMeta());
+  } catch (err) {
+    return errorState(err, values);
+  }
+  revalidatePath(`/invitations/${streamId}`);
+  revalidatePath("/invitations");
+  revalidatePath(`/streams/${streamId}`);
+  return { status: "success", message: "Invitation saved. Guests see the new design the next time they open their link.", values };
 }
 
 export async function uploadThumbnailAction(streamId: string, _prev: FormState, formData: FormData): Promise<FormState> {
@@ -229,9 +258,16 @@ export async function addGuestsAction(streamId: string, _prev: FormState, formDa
   if (entries.length === 0) {
     return { status: "error", message: invalid.length ? `Couldn't read: ${invalid.slice(0, 3).join(", ")}` : "Add at least one guest.", values: { guests: text } };
   }
+  const attendance: Attendance = str(formData, "attendance") === "in_person" ? "in_person" : "online";
   try {
-    const { added, skipped } = await addGuests(streamId, user.id, entries, { sendEmails: str(formData, "sendEmails") === "on" }, await getRequestMeta());
-    revalidatePath(`/streams/${streamId}`);
+    const { added, skipped } = await addGuests(
+      streamId,
+      user.id,
+      entries,
+      { sendEmails: str(formData, "sendEmails") === "on", attendance },
+      await getRequestMeta(),
+    );
+    revalidateGuests(streamId);
     const parts = [`Added ${added} ${added === 1 ? "guest" : "guests"}.`];
     if (skipped) parts.push(`${skipped} already on the list.`);
     if (invalid.length) parts.push(`Skipped ${invalid.length} invalid ${invalid.length === 1 ? "line" : "lines"}: ${invalid.slice(0, 3).join(", ")}`);
@@ -239,6 +275,12 @@ export async function addGuestsAction(streamId: string, _prev: FormState, formDa
   } catch (err) {
     return { ...inviteError(err), values: { guests: text } };
   }
+}
+
+function revalidateGuests(streamId: string) {
+  revalidatePath(`/streams/${streamId}`);
+  revalidatePath(`/invitations/${streamId}`);
+  revalidatePath("/invitations");
 }
 
 async function guestOp(streamId: string, fn: (userId: string) => Promise<unknown>, ok: string): Promise<FormState> {
@@ -249,7 +291,7 @@ async function guestOp(streamId: string, fn: (userId: string) => Promise<unknown
   } catch (err) {
     return inviteError(err);
   }
-  revalidatePath(`/streams/${streamId}`);
+  revalidateGuests(streamId);
   return { status: "success", message: ok };
 }
 
@@ -260,6 +302,13 @@ export async function resendGuestAction(streamId: string, inviteId: string) {
 }
 export async function revokeGuestAction(streamId: string, inviteId: string, revoked: boolean) {
   return guestOp(streamId, async (uid) => setGuestRevoked(inviteId, uid, revoked, await getRequestMeta()), revoked ? "Link revoked." : "Link restored.");
+}
+export async function setGuestAttendanceAction(streamId: string, inviteId: string, attendance: Attendance) {
+  return guestOp(
+    streamId,
+    async (uid) => setGuestAttendance(inviteId, uid, attendance, await getRequestMeta()),
+    attendance === "in_person" ? "Marked as attending in person." : "Marked as watching online.",
+  );
 }
 export async function removeGuestAction(streamId: string, inviteId: string) {
   return guestOp(streamId, (uid) => removeGuest(inviteId, uid), "Guest removed.");

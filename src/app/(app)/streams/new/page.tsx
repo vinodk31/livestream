@@ -1,4 +1,3 @@
-import { legalDetails } from "@/lib/site";
 import type { Metadata } from "next";
 import { Card, CardContent } from "@/components/ui/card";
 import { Accent, PageHeader } from "@/components/app/page-header";
@@ -9,7 +8,7 @@ import { createStreamAction } from "../actions";
 export const metadata: Metadata = { title: "New stream" };
 
 export default async function NewStreamPage() {
-  const user = await requireUser("/streams/new");
+  await requireUser("/streams/new");
   return (
     <div className="mx-auto grid w-full max-w-2xl gap-6">
       <PageHeader
@@ -24,7 +23,7 @@ export default async function NewStreamPage() {
       />
       <Card className="il-enter" style={{ "--i": 1 } as React.CSSProperties}>
         <CardContent>
-          <StreamForm mode="create" action={createStreamAction} hostName={user.name} contactEmail={legalDetails().email} />
+          <StreamForm mode="create" action={createStreamAction} />
         </CardContent>
       </Card>
     </div>

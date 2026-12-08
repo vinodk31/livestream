@@ -20,6 +20,7 @@ export type PublicStream = {
   inviteTheme: string;
   inviteMessage: string | null;
   rsvpEnabled: boolean;
+  venue: string | null;
 };
 
 /** Looks up a stream for anonymous viewers. Disabled streams and disabled hosts are invisible. */
@@ -42,6 +43,7 @@ export async function getPublicStream(slug: string): Promise<PublicStream | null
       inviteTheme: streams.inviteTheme,
       inviteMessage: streams.inviteMessage,
       rsvpEnabled: streams.rsvpEnabled,
+      venue: streams.venue,
     })
     .from(streams)
     .innerJoin(users, eq(users.id, streams.hostId))

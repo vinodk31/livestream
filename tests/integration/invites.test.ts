@@ -5,8 +5,10 @@ import * as auth from "@/server/auth/service";
 import { sentEmails } from "@/server/email";
 import { __setLiveKitForTesting } from "@/server/livekit";
 import { PLANS } from "@/lib/plans";
-import { streamFormSchema } from "@/lib/validation/stream";
-import { createStream, deleteStream, updateStream } from "@/server/streams/service";
+import { buildIcs } from "@/lib/calendar";
+import { invitationFormSchema, streamFormSchema } from "@/lib/validation/stream";
+import { createStream, deleteStream, updateInvitation, updateStream } from "@/server/streams/service";
+import { listInvitations } from "@/server/invites/overview";
 import {
   getOrCreateObsSettings,
   getViewerStream,
@@ -35,6 +37,7 @@ import {
   removeCohost,
   resendGuestInvite,
   sendAccountInvites,
+  setGuestAttendance,
   setGuestRevoked,
 } from "@/server/invites/service";
 import { RsvpError, submitRsvp, summarizeRsvps } from "@/server/invites/rsvp";
@@ -44,6 +47,8 @@ import { createFakeLiveKit } from "../support/fake-livekit";
 const meta = { ip: "203.0.113.40", userAgent: "vitest" };
 const form = (over: Record<string, unknown> = {}) =>
   streamFormSchema.parse({ title: "Family wedding", description: "", privacy: "invite", passcode: "", ...over });
+const design = (streamId: string, over: Record<string, unknown> = {}) =>
+  updateInvitation(streamId, ownerId, invitationFormSchema.parse({ rsvpEnabled: "on", ...over }), meta);
 
 let t: Awaited<ReturnType<typeof setupTestDb>>;
 let lk: ReturnType<typeof createFakeLiveKit>;
@@ -143,7 +148,12 @@ describe("invite links and access", () => {
 
     const vs = (await getViewerStream(s.slug))!;
     expect((await resolveViewerAccess(vs, {})).ok).toBe(false);
-    expect(await resolveViewerAccess(vs, { invite: cookie })).toEqual({ ok: true, inviteId: opened.inviteId });
+    expect(await resolveViewerAccess(vs, { invite: cookie })).toEqual({
+      ok: true,
+      canWatch: true,
+      inviteId: opened.inviteId,
+      attendance: "online",
+    });
     // A forged cookie for another invite id, or a tampered signature, fails.
     expect((await resolveViewerAccess(vs, { invite: `${crypto.randomUUID()}.${cookie.split(".")[1]}` })).ok).toBe(false);
     expect((await resolveViewerAccess(vs, { invite: cookie + "x" })).ok).toBe(false);
@@ -187,7 +197,10 @@ describe("invite links and access", () => {
 
 describe("rsvp", () => {
   async function withGuests(rsvpEnabled: boolean) {
-    const s = await createStream(ownerId, form({ rsvpEnabled: rsvpEnabled ? "on" : undefined, inviteTheme: "wedding" }), meta);
+    const s = await design((await createStream(ownerId, form(), meta)).id, {
+      rsvpEnabled: rsvpEnabled ? "on" : undefined,
+      inviteTheme: "wedding",
+    });
     await addGuests(
       s.id,
       ownerId,
@@ -240,15 +253,125 @@ describe("rsvp", () => {
   });
 
   it("sends the themed invitation email", async () => {
-    const s = await createStream(
-      ownerId,
-      form({ rsvpEnabled: "on", inviteTheme: "birthday", inviteMessage: "Cake at 5!" }),
-      meta,
-    );
+    const s = await createStream(ownerId, form(), meta);
+    await design(s.id, { inviteTheme: "birthday", inviteMessage: "Cake at 5!" });
     await addGuests(s.id, ownerId, [{ name: "Asha", email: "asha@example.com" }], { sendEmails: true }, meta);
     const mail = sentEmails.find((m) => m.to === "asha@example.com")!;
     expect(mail.html).toContain("Cake at 5!");
     expect(mail.html).toContain("RSVP &amp; watch");
+  });
+
+  it("saving the event settings keeps the invitation design", async () => {
+    const s = await createStream(ownerId, form(), meta);
+    await design(s.id, { inviteTheme: "birthday", inviteMessage: "Join us", venue: "Lodhi Garden" });
+    const after = await updateStream(s.id, ownerId, form({ title: "Renamed" }), meta);
+    expect(after).toMatchObject({ title: "Renamed", inviteTheme: "birthday", inviteMessage: "Join us", venue: "Lodhi Garden", rsvpEnabled: true });
+    const stranger = await makeUser("S", "s@example.com");
+    await expect(
+      updateInvitation(s.id, stranger, invitationFormSchema.parse({ inviteTheme: "classic" }), meta),
+    ).rejects.toMatchObject({ code: "not_found" });
+  });
+});
+
+describe("in-person guests", () => {
+  async function hybrid(privacy = "invite") {
+    const s = await createStream(
+      ownerId,
+      form({ privacy, passcode: privacy === "private" ? "sesame-1" : "", scheduledAt: "2026-12-20T13:30:00Z", scheduledTz: "Asia/Kolkata" }),
+      meta,
+    );
+    await design(s.id, { venue: "Taj Palace, New Delhi" });
+    await addGuests(s.id, ownerId, [{ name: "Nani", email: "nani@example.com" }], { sendEmails: true, attendance: "in_person" }, meta);
+    await addGuests(s.id, ownerId, [{ name: "Ravi", email: "ravi@example.com" }], { sendEmails: true }, meta);
+    const guests = await listGuests(s.id, ownerId);
+    const nani = guests.find((g) => g.name === "Nani")!;
+    const ravi = guests.find((g) => g.name === "Ravi")!;
+    const naniCookie = inviteCookieValue(s.id, (await openInvite(tokenOf(nani.link)))!.inviteId);
+    return { s, nani, ravi, naniCookie };
+  }
+
+  it("get an RSVP invitation with the venue and no live link wording", async () => {
+    const { nani, ravi } = await hybrid();
+    expect(nani.attendance).toBe("in_person");
+    expect(ravi.attendance).toBe("online");
+    const toNani = sentEmails.find((m) => m.to === "nani@example.com")!;
+    expect(toNani.html).toContain("Taj Palace, New Delhi");
+    expect(toNani.html).toContain("would love to see you there in person");
+    expect(toNani.html).not.toContain("RSVP &amp; watch");
+    expect(toNani.text).toContain("Where: Taj Palace, New Delhi");
+    expect(toNani.text).not.toContain("live on HearthLive");
+    expect(toNani.attachments?.[0]?.content).toContain("LOCATION:Taj Palace\\, New Delhi");
+    const toRavi = sentEmails.find((m) => m.to === "ravi@example.com")!;
+    expect(toRavi.html).toContain("RSVP &amp; watch");
+    expect(toRavi.html).not.toContain("Taj Palace");
+  });
+
+  it("can open their invitation and RSVP, but can't watch a private or invite-only stream", async () => {
+    for (const privacy of ["invite", "private"]) {
+      const { s, nani, naniCookie } = await hybrid(privacy);
+      const vs = (await getViewerStream(s.slug))!;
+      expect(await resolveViewerAccess(vs, { invite: naniCookie })).toMatchObject({
+        ok: true,
+        canWatch: false,
+        attendance: "in_person",
+      });
+      await submitRsvp(s.id, nani.id, { response: "yes", partySize: 2, note: null });
+      await startBroadcast(s.id, ownerId, "browser", meta);
+      await expect(joinAsViewer(s.slug, { invite: naniCookie }, "Nani", meta)).rejects.toMatchObject({ code: "locked" });
+      await t.reset();
+      ownerId = await makeUser("Priya Host", "owner@example.com");
+      await t.db.update(users).set({ plan: "plus" }).where(eq(users.id, ownerId));
+    }
+  });
+
+  it("switching a guest to online gives them the stream; we're-live alerts skip in-person guests", async () => {
+    const { s, nani, naniCookie } = await hybrid();
+    sentEmails.length = 0;
+    expect(await notifyGuestsLive(s.id)).toBe(1);
+    expect(sentEmails.map((m) => m.to)).toEqual(["ravi@example.com"]);
+
+    await setGuestAttendance(nani.id, ownerId, "online", meta);
+    const vs = (await getViewerStream(s.slug))!;
+    expect((await resolveViewerAccess(vs, { invite: naniCookie })).canWatch).toBe(true);
+    const stranger = await makeUser("S", "s@example.com");
+    await expect(setGuestAttendance(nani.id, stranger, "in_person", meta)).rejects.toMatchObject({ code: "not_found" });
+  });
+
+  it("the Invitations tab counts guests and replies per event", async () => {
+    const { s, nani, ravi } = await hybrid();
+    await submitRsvp(s.id, nani.id, { response: "yes", partySize: 3, note: null });
+    await submitRsvp(s.id, ravi.id, { response: "maybe", partySize: 1, note: null });
+    const empty = await createStream(ownerId, form({ title: "Empty" }), meta);
+    const list = await listInvitations(ownerId);
+    expect(list.find((i) => i.id === s.id)).toMatchObject({
+      venue: "Taj Palace, New Delhi",
+      isOwner: true,
+      guests: 2,
+      inPerson: 1,
+      opened: 1,
+      yes: 1,
+      maybe: 1,
+      no: 0,
+      people: 3,
+    });
+    expect(list.find((i) => i.id === empty.id)).toMatchObject({ guests: 0, people: 0 });
+    expect(list[0]!.id).toBe(s.id); // scheduled events first
+    const stranger = await makeUser("S", "s@example.com");
+    expect(await listInvitations(stranger)).toEqual([]);
+  });
+
+  it("calendar entries use the venue as the location", () => {
+    const ics = buildIcs({
+      uid: "x",
+      title: "T",
+      description: "",
+      url: "https://example.com/watch/abc",
+      start: new Date("2026-12-20T13:30:00Z"),
+      durationMin: 60,
+      location: "Taj Palace",
+    });
+    expect(ics).toContain("LOCATION:Taj Palace");
+    expect(ics).toContain("Your invitation: https://example.com/watch/abc");
   });
 });
 

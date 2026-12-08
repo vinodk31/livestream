@@ -8,6 +8,7 @@ import { NavLinks, type NavItem } from "./nav-links";
 export function AppHeader({ user }: { user: CurrentUser }) {
   const nav: NavItem[] = [
     { href: "/dashboard", label: "Dashboard" },
+    { href: "/invitations", label: "Invitations" },
     { href: "/streams", label: "My Streams" },
     { href: "/settings", label: "Settings" },
     ...(user.role === "admin" ? [{ href: "/admin", label: "Admin" }] : []),

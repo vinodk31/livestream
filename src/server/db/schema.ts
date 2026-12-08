@@ -50,6 +50,8 @@ export const reportReason = pgEnum("report_reason", [
   "other",
 ]);
 export const rsvpResponse = pgEnum("rsvp_response", ["yes", "maybe", "no"]);
+/** How a guest takes part: watching the stream online, or attending the event in person. */
+export const inviteAttendance = pgEnum("invite_attendance", ["online", "in_person"]);
 export const reportStatus = pgEnum("report_status", ["open", "dismissed", "actioned"]);
 
 // ---------- Users & auth ----------
@@ -169,6 +171,8 @@ export const streams = pgTable(
     inviteMessage: text("invite_message"),
     /** Whether guests with a personal link are asked to RSVP. */
     rsvpEnabled: boolean("rsvp_enabled").notNull().default(true),
+    /** Where the event happens, shown to in-person guests (e.g. "Taj Palace, New Delhi"). */
+    venue: varchar("venue", { length: 300 }),
     ...timestamps,
   },
   (t) => [
@@ -260,6 +264,8 @@ export const streamInvites = pgTable(
     /** Optional note to the host. */
     rsvpNote: varchar("rsvp_note", { length: 500 }),
     rsvpAt: timestamp("rsvp_at", { withTimezone: true }),
+    /** In-person guests get an RSVP-only invite with the venue; online guests also get the live link. */
+    attendance: inviteAttendance("attendance").notNull().default("online"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [

@@ -7,7 +7,14 @@ export type CalendarEvent = {
   url: string;
   start: Date;
   durationMin: number;
+  /** Street address for in-person guests. Online events use the link as the location. */
+  location?: string | null;
 };
+
+/** In-person invitations point to the invitation page; online ones say where to watch. */
+function linkLine(e: Pick<CalendarEvent, "url" | "location">): string {
+  return e.location ? `Your invitation: ${e.url}` : `Watch: ${e.url}`;
+}
 
 function icsDate(d: Date): string {
   return d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
@@ -47,9 +54,9 @@ export function buildIcs(e: CalendarEvent, now = new Date()): string {
     `DTSTART:${icsDate(e.start)}`,
     `DTEND:${icsDate(end)}`,
     `SUMMARY:${icsText(e.title)}`,
-    `DESCRIPTION:${icsText(`${e.description ? `${e.description}\n\n` : ""}Watch: ${e.url}`)}`,
+    `DESCRIPTION:${icsText(`${e.description ? `${e.description}\n\n` : ""}${linkLine(e)}`)}`,
     `URL:${e.url}`,
-    `LOCATION:${icsText(e.url)}`,
+    `LOCATION:${icsText(e.location || e.url)}`,
     "BEGIN:VALARM",
     "TRIGGER:-PT10M",
     "ACTION:DISPLAY",
@@ -67,8 +74,8 @@ export function googleCalendarUrl(e: Omit<CalendarEvent, "uid">): string {
     action: "TEMPLATE",
     text: e.title,
     dates: `${icsDate(e.start)}/${icsDate(end)}`,
-    details: `${e.description ? `${e.description}\n\n` : ""}Watch: ${e.url}`,
-    location: e.url,
+    details: `${e.description ? `${e.description}\n\n` : ""}${linkLine(e)}`,
+    location: e.location || e.url,
   });
   return `https://calendar.google.com/calendar/render?${params.toString()}`;
 }
