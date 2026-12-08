@@ -1,3 +1,4 @@
+import { legalDetails } from "@/lib/site";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -227,6 +228,7 @@ export default async function StreamDetailsPage({ params, searchParams }: PagePr
               <CardContent>
                 <StreamForm
                   mode="edit"
+                  contactEmail={legalDetails().email}
                   action={updateStreamAction.bind(null, stream.id)}
                   defaults={{
                     title: stream.title,

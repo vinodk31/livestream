@@ -273,6 +273,48 @@
   }
 }
 
+/* "Need a custom invite?" — twinkling sparkles, a slow shimmer border and a flip card. */
+@keyframes il-twinkle {
+  0%, 100% { opacity: 0.35; transform: scale(0.7) rotate(0deg); }
+  50% { opacity: 1; transform: scale(1.1) rotate(20deg); }
+}
+@keyframes il-shimmer {
+  to { background-position: 200% 0; }
+}
+@layer components {
+  .il-shimmer-border {
+    border: 1.5px solid transparent;
+    background:
+      linear-gradient(var(--il-shimmer-fill, var(--color-card)), var(--il-shimmer-fill, var(--color-card))) padding-box,
+      linear-gradient(90deg, #ef4444, #f59e0b, #a67c3d, #ec4899, #ef4444) border-box;
+    background-size: 100% 100%, 200% 100%;
+  }
+  .il-flip { perspective: 1200px; }
+  .il-flip-inner {
+    display: grid;
+    transform-style: preserve-3d;
+    transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .il-flip-inner > * {
+    grid-area: 1 / 1;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+  }
+  .il-flip-back { transform: rotateY(180deg); }
+  .il-flip[data-flipped="true"] .il-flip-inner { transform: rotateY(180deg); }
+  .il-deck-card {
+    transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1), filter 0.6s ease, opacity 0.6s ease;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .il-twinkle { animation: il-twinkle 2.4s ease-in-out infinite; animation-delay: calc(var(--i, 0) * 0.6s); }
+    .il-shimmer-border { animation: il-shimmer 6s linear infinite; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .il-flip-inner,
+    .il-deck-card { transition: none; }
+  }
+}
+
 /* Scroll reveal as progressive enhancement: browsers without scroll-driven animations
    simply show the content, so nothing can get stuck invisible. */
 @supports (animation-timeline: view()) {

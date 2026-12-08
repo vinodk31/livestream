@@ -13,6 +13,8 @@ import { cn } from "@/lib/utils";
 import type { Privacy } from "@/lib/validation/stream";
 import { INVITE_THEMES, INVITE_THEME_IDS, inviteTheme, type InviteThemeId } from "@/lib/invite-themes";
 import { InvitationCard } from "@/components/invitation/invitation-card";
+import { CustomInviteNudge } from "@/components/invitation/custom-invite";
+import { customInviteHref } from "@/lib/custom-invite";
 
 const PRIVACY: { value: Privacy; icon: typeof Globe; label: string; hint: string }[] = [
   { value: "unlisted", icon: Link2, label: "Unlisted", hint: "Anyone with the link can watch" },
@@ -83,12 +85,15 @@ export function StreamForm({
   mode,
   defaults = EMPTY,
   hostName,
+  contactEmail = null,
 }: {
   action: (prev: FormState, formData: FormData) => Promise<FormState>;
   mode: "create" | "edit";
   defaults?: StreamFormDefaults;
   /** Shown on the invitation preview ("Hosted by …"). */
   hostName: string;
+  /** Where "Need a custom invite?" requests go; the offer is hidden when unset. */
+  contactEmail?: string | null;
 }) {
   const [state, formAction, pending] = useActionState(action, { status: "idle" });
   const v = state.values;
@@ -265,10 +270,19 @@ export function StreamForm({
                 key={id}
                 className={cn(
                   "group relative flex cursor-pointer flex-col overflow-hidden rounded-xl border bg-background text-left transition-all has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50",
-                  on ? "border-foreground ring-1 ring-foreground" : "hover:-translate-y-0.5 hover:shadow-md motion-reduce:hover:translate-y-0",
+                  on
+                    ? "border-foreground ring-1 ring-foreground"
+                    : "hover:-translate-y-0.5 hover:shadow-md motion-reduce:hover:translate-y-0",
                 )}
               >
-                <input type="radio" name="inviteTheme" value={id} checked={on} onChange={() => setTheme(id)} className="sr-only" />
+                <input
+                  type="radio"
+                  name="inviteTheme"
+                  value={id}
+                  checked={on}
+                  onChange={() => setTheme(id)}
+                  className="sr-only"
+                />
                 <span className="flex h-14 items-center justify-center" style={{ background: t.envelope }} aria-hidden>
                   <span
                     className="grid h-10 w-8 place-items-center rounded-[4px] shadow-sm"
@@ -282,7 +296,10 @@ export function StreamForm({
                   <span className="block text-[11px] text-muted-foreground">{t.occasion}</span>
                 </span>
                 {on && (
-                  <span className="absolute top-1.5 right-1.5 grid size-5 place-items-center rounded-full bg-foreground text-background" aria-hidden>
+                  <span
+                    className="absolute top-1.5 right-1.5 grid size-5 place-items-center rounded-full bg-foreground text-background"
+                    aria-hidden
+                  >
                     <Check className="size-3" />
                   </span>
                 )}
@@ -290,6 +307,7 @@ export function StreamForm({
             );
           })}
         </div>
+        <CustomInviteNudge href={customInviteHref(contactEmail, { title, theme: INVITE_THEMES[theme].label })} />
         <div className="grid gap-2">
           <Label htmlFor={`${uid}-msg`}>
             Message on the card <span className="font-normal text-muted-foreground">(optional)</span>
