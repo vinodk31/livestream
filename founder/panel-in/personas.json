@@ -1,0 +1,222 @@
+[
+ {
+  "id": "P001",
+  "name": "Sofia",
+  "age": 30,
+  "segment": "Family organising a wedding or engagement",
+  "income": 694000,
+  "behaviour": "Price-sensitive, one-off buyer",
+  "behaviour_how": "Will pay for one big day only if it is cheap and has no subscription.",
+  "objection": "YouTube Live and WhatsApp video are free and everyone already has them",
+  "habit": "your parents are in India and your siblings live in Dubai and Toronto"
+ },
+ {
+  "id": "P002",
+  "name": "Aria",
+  "age": 52,
+  "segment": "Temple, church or community group organiser",
+  "income": 616000,
+  "behaviour": "Delegates tech to a younger relative",
+  "behaviour_how": "Hands anything technical to a nephew or cousin and goes with what they recommend.",
+  "objection": "Paying for one event feels wasteful",
+  "habit": "you print physical invitation cards and also send a WhatsApp e-invite"
+ },
+ {
+  "id": "P003",
+  "name": "Grace",
+  "age": 27,
+  "segment": "Family organising a wedding or engagement",
+  "income": 976000,
+  "behaviour": "Delegates tech to a younger relative",
+  "behaviour_how": "Hands anything technical to a nephew or cousin and goes with what they recommend.",
+  "objection": "Paying for one event feels wasteful",
+  "habit": "you print physical invitation cards and also send a WhatsApp e-invite"
+ },
+ {
+  "id": "P004",
+  "name": "Ben",
+  "age": 27,
+  "segment": "Family organising a wedding or engagement",
+  "income": 2081000,
+  "behaviour": "Wants it to look premium",
+  "behaviour_how": "Spends on cards, decor and photographers so relatives abroad feel included and impressed.",
+  "objection": "Free plan only allows 40 viewers; my family is bigger than that",
+  "habit": "your parents are in India and your siblings live in Dubai and Toronto"
+ },
+ {
+  "id": "P005",
+  "name": "Malik",
+  "age": 37,
+  "segment": "Family arranging a memorial, funeral or puja",
+  "income": 576000,
+  "behaviour": "Wants it to look premium",
+  "behaviour_how": "Spends on cards, decor and photographers so relatives abroad feel included and impressed.",
+  "objection": "I've never heard of HearthLive; can I trust a new app on my family's big day?",
+  "habit": "your family group on WhatsApp has 150 members across four countries"
+ },
+ {
+  "id": "P006",
+  "name": "Gabriel",
+  "age": 45,
+  "segment": "Photographer or wedding planner adding streaming for clients",
+  "income": 648000,
+  "behaviour": "Price-sensitive, one-off buyer",
+  "behaviour_how": "Will pay for one big day only if it is cheap and has no subscription.",
+  "objection": "I've never heard of HearthLive; can I trust a new app on my family's big day?",
+  "habit": "you used Zoom for a cousin's wedding in 2021 and the sound kept dropping"
+ },
+ {
+  "id": "P007",
+  "name": "Felix",
+  "age": 30,
+  "segment": "Family organising a wedding or engagement",
+  "income": 1826000,
+  "behaviour": "Repeat organiser",
+  "behaviour_how": "Runs events every week or month and compares tools on reliability and cost over time.",
+  "objection": "I've never heard of HearthLive; can I trust a new app on my family's big day?",
+  "habit": "you print physical invitation cards and also send a WhatsApp e-invite"
+ },
+ {
+  "id": "P008",
+  "name": "Sam",
+  "age": 45,
+  "segment": "Family arranging a memorial, funeral or puja",
+  "income": 525000,
+  "behaviour": "Uses free tools already",
+  "behaviour_how": "Streams on YouTube Live, Instagram Live or a WhatsApp video call and sees no reason to pay.",
+  "objection": "Free plan only allows 40 viewers; my family is bigger than that",
+  "habit": "your parents are in India and your siblings live in Dubai and Toronto"
+ },
+ {
+  "id": "P009",
+  "name": "Hamza",
+  "age": 49,
+  "segment": "Photographer or wedding planner adding streaming for clients",
+  "income": 895000,
+  "behaviour": "Delegates tech to a younger relative",
+  "behaviour_how": "Hands anything technical to a nephew or cousin and goes with what they recommend.",
+  "objection": "Who sets it up and runs the camera on the day?",
+  "habit": "the venue is a banquet hall with Wi-Fi that drops when it's crowded"
+ },
+ {
+  "id": "P010",
+  "name": "Maeve",
+  "age": 32,
+  "segment": "Family organising a wedding or engagement",
+  "income": 1947000,
+  "behaviour": "Uses free tools already",
+  "behaviour_how": "Streams on YouTube Live, Instagram Live or a WhatsApp video call and sees no reason to pay.",
+  "objection": "Paying for one event feels wasteful",
+  "habit": "your family group on WhatsApp has 150 members across four countries"
+ },
+ {
+  "id": "P011",
+  "name": "Selin",
+  "age": 27,
+  "segment": "Family organising a wedding or engagement",
+  "income": 1257000,
+  "behaviour": "Privacy-conscious",
+  "behaviour_how": "Doesn't want a family funeral or wedding public on YouTube; wants only invited people to see it.",
+  "objection": "I've never heard of HearthLive; can I trust a new app on my family's big day?",
+  "habit": "your parents are in India and your siblings live in Dubai and Toronto"
+ },
+ {
+  "id": "P012",
+  "name": "Yusuf",
+  "age": 31,
+  "segment": "Photographer or wedding planner adding streaming for clients",
+  "income": 949000,
+  "behaviour": "Uses free tools already",
+  "behaviour_how": "Streams on YouTube Live, Instagram Live or a WhatsApp video call and sees no reason to pay.",
+  "objection": "Who sets it up and runs the camera on the day?",
+  "habit": "the venue is a banquet hall with Wi-Fi that drops when it's crowded"
+ },
+ {
+  "id": "P013",
+  "name": "Ada",
+  "age": 31,
+  "segment": "Temple, church or community group organiser",
+  "income": 1042000,
+  "behaviour": "Uses free tools already",
+  "behaviour_how": "Streams on YouTube Live, Instagram Live or a WhatsApp video call and sees no reason to pay.",
+  "objection": "Will it work on grandma's phone and on patchy venue Wi-Fi or 4G?",
+  "habit": "your parents are in India and your siblings live in Dubai and Toronto"
+ },
+ {
+  "id": "P014",
+  "name": "Sara",
+  "age": 56,
+  "segment": "Photographer or wedding planner adding streaming for clients",
+  "income": 1711000,
+  "behaviour": "Repeat organiser",
+  "behaviour_how": "Runs events every week or month and compares tools on reliability and cost over time.",
+  "objection": "YouTube Live and WhatsApp video are free and everyone already has them",
+  "habit": "your parents are in India and your siblings live in Dubai and Toronto"
+ },
+ {
+  "id": "P015",
+  "name": "Hana",
+  "age": 49,
+  "segment": "Family organising a wedding or engagement",
+  "income": 2039000,
+  "behaviour": "Price-sensitive, one-off buyer",
+  "behaviour_how": "Will pay for one big day only if it is cheap and has no subscription.",
+  "objection": "Free plan only allows 40 viewers; my family is bigger than that",
+  "habit": "you print physical invitation cards and also send a WhatsApp e-invite"
+ },
+ {
+  "id": "P016",
+  "name": "Liam",
+  "age": 45,
+  "segment": "Temple, church or community group organiser",
+  "income": 593000,
+  "behaviour": "Uses free tools already",
+  "behaviour_how": "Streams on YouTube Live, Instagram Live or a WhatsApp video call and sees no reason to pay.",
+  "objection": "Will it work on grandma's phone and on patchy venue Wi-Fi or 4G?",
+  "habit": "your parents are in India and your siblings live in Dubai and Toronto"
+ },
+ {
+  "id": "P017",
+  "name": "Eli",
+  "age": 48,
+  "segment": "Family arranging a memorial, funeral or puja",
+  "income": 1485000,
+  "behaviour": "Privacy-conscious",
+  "behaviour_how": "Doesn't want a family funeral or wedding public on YouTube; wants only invited people to see it.",
+  "objection": "Paying for one event feels wasteful",
+  "habit": "you used Zoom for a cousin's wedding in 2021 and the sound kept dropping"
+ },
+ {
+  "id": "P018",
+  "name": "Kira",
+  "age": 30,
+  "segment": "Family arranging a memorial, funeral or puja",
+  "income": 730000,
+  "behaviour": "Trust and reviews first",
+  "behaviour_how": "Won't pay a new app online without reviews, a known name or a friend who used it.",
+  "objection": "Will it work on grandma's phone and on patchy venue Wi-Fi or 4G?",
+  "habit": "you print physical invitation cards and also send a WhatsApp e-invite"
+ },
+ {
+  "id": "P019",
+  "name": "Raj",
+  "age": 37,
+  "segment": "Family organising a wedding or engagement",
+  "income": 1756000,
+  "behaviour": "Wants it to look premium",
+  "behaviour_how": "Spends on cards, decor and photographers so relatives abroad feel included and impressed.",
+  "objection": "Who sets it up and runs the camera on the day?",
+  "habit": "you print physical invitation cards and also send a WhatsApp e-invite"
+ },
+ {
+  "id": "P020",
+  "name": "Chloe",
+  "age": 46,
+  "segment": "Temple, church or community group organiser",
+  "income": 820000,
+  "behaviour": "Trust and reviews first",
+  "behaviour_how": "Won't pay a new app online without reviews, a known name or a friend who used it.",
+  "objection": "Who sets it up and runs the camera on the day?",
+  "habit": "your parents are in India and your siblings live in Dubai and Toronto"
+ }
+]

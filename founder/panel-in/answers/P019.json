@@ -1,0 +1,13 @@
+{
+  "id": "P019",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "convenience",
+  "reason": "The price is nothing next to what we spend on the wedding, but nobody in my family will be standing with a phone streaming for three hours while the pheras are going on. Our videographer already offers a YouTube live link, so I'd just let him handle it.",
+  "objection": "Who sets it up and runs the camera on the day? A shaky phone stream with bad sound would embarrass us in front of relatives abroad, and I see nothing here saying someone will do it for us.",
+  "would_change_my_mind": "If my photographer or videographer could plug his camera into HearthLive for me, or HearthLive offered a person to set up and run the stream on the day, I'd take the Plus pass for the private link, RSVPs and recording.",
+  "price_too_cheap": 199,
+  "price_cheap": 999,
+  "price_expensive": 3500,
+  "price_too_expensive": 7000
+}

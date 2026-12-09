@@ -1,0 +1,13 @@
+{
+  "id": "P011",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "trust",
+  "reason": "The invite-only part is exactly what I want for the wedding, but I've never heard of HearthLive and I can't risk the stream dropping while my siblings in Dubai and Toronto are watching. I'd maybe try the free tier for a small puja first, but for the wedding itself I'd stick with a private Zoom or Google Meet link I already know works.",
+  "objection": "Can a new app I've never heard of really handle my wedding day without crashing, and is the 'only invited people can watch' promise actually secure, or will the link get forwarded around?",
+  "would_change_my_mind": "A trial run on a smaller family event that works flawlessly, or a cousin or friend telling me they used it for their own wedding and it was reliable.",
+  "price_too_cheap": 99,
+  "price_cheap": 499,
+  "price_expensive": 1999,
+  "price_too_expensive": 4000
+}

@@ -1,0 +1,13 @@
+{
+  "id": "P012",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "quality",
+  "reason": "The price is nothing for my business, but I stream for paying clients in halls like that one in Edison with Wi-Fi that drops out, and nothing here tells me the stream holds up when the connection does. I'd run the free tier at a small event or two before I put my name on it, and the videographer at most weddings already offers a livestream anyway.",
+  "objection": "If the stream freezes during the pheras while Nani is watching from Pune, it's my reputation, not HearthLive's. I see nothing about weak connections, cellular backup, or support on the day.",
+  "would_change_my_mind": "Seeing it stay up on a bad venue connection, like a proven option to bond phone data with Wi-Fi or auto-adjust quality, plus a recording I can hand to the client, tested at one of my own events on the free tier.",
+  "price_too_cheap": 5,
+  "price_cheap": 19,
+  "price_expensive": 79,
+  "price_too_expensive": 150
+}

@@ -1,0 +1,13 @@
+{
+  "id": "P016",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "trust",
+  "reason": "The invite-only part is exactly what I want, since I won't put a family memorial on YouTube or Facebook. But I'd run the free tier at a small puja first. I'm not paying until I've seen it survive the hall's Wi-Fi and seen my aunties in Punjab actually open the link.",
+  "objection": "Nothing here says how it handles a weak upload from a banquet hall in Edison or a slow 3G connection in a village in India. If the stream freezes during the pheras, the family blames me, not HearthLive.",
+  "would_change_my_mind": "Seeing it work on a real event: a smooth stream from our hall's bad Wi-Fi or a phone hotspot, with relatives in India watching on slow phones without buffering or needing my help with the link.",
+  "price_too_cheap": 3,
+  "price_cheap": 9,
+  "price_expensive": 39,
+  "price_too_expensive": 75
+}

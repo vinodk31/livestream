@@ -1,0 +1,13 @@
+{
+  "id": "P020",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "trust",
+  "reason": "I can't put a brand-new app with no reviews in front of a client on their wedding day; if the stream drops while Nani in Pune is watching, that's my reputation, not HearthLive's. I might poke at the free tier on a small birthday, but I'm not paying or recommending it to clients until I see it work or hear from someone who used it.",
+  "objection": "No track record. The couple's videographer often already bundles a livestream, and YouTube unlisted or Zoom is free and proven, so I'd be taking on risk for a nicer RSVP page.",
+  "would_change_my_mind": "A planner or photographer I know telling me they ran a full wedding on it with relatives in India and abroad watching without a hitch, plus real reviews I can show the client.",
+  "price_too_cheap": 5,
+  "price_cheap": 15,
+  "price_expensive": 49,
+  "price_too_expensive": 99
+}

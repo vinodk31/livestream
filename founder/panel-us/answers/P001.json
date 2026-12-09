@@ -1,0 +1,13 @@
+{
+  "id": "P001",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "habit",
+  "reason": "Our temple already streams on Facebook Live for free and anyone in India can watch without a cap, so for my mother's memorial I'd just ask the priest or my nephew to put it on Facebook or a WhatsApp video call. The free plan's 40 viewers won't cover our family, and I don't want to pay just to get around a limit.",
+  "objection": "Free plan only allows 40 viewers; my family is bigger than that, and Facebook Live costs nothing and has no limit.",
+  "would_change_my_mind": "If the free plan let around 150 people watch one event, or the temple itself used it, I'd try it for the private link and RSVPs.",
+  "price_too_cheap": 2,
+  "price_cheap": 5,
+  "price_expensive": 20,
+  "price_too_expensive": 40
+}

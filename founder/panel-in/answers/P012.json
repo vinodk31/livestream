@@ -1,0 +1,13 @@
+{
+  "id": "P012",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "habit",
+  "reason": "I already stream my clients' functions on YouTube Live as unlisted and send the link on WhatsApp, and it costs me nothing. I might try the free plan for a small function, but I wouldn't pay until a client asks for the private RSVP link.",
+  "objection": "The banquet hall Wi-Fi drops when the hall fills up, and nothing here says the stream holds up when that happens. If it freezes during the pheras, the family blames me, not HearthLive. I'm also still the one setting it up and running the camera, so the app doesn't save me any work on the day.",
+  "would_change_my_mind": "If it kept streaming on a weak or switching connection (mobile data backup, reconnecting by itself) and I could charge the client for the event pass as a branded add-on, I'd pay the ₹999 Plus pass for big weddings.",
+  "price_too_cheap": 99,
+  "price_cheap": 299,
+  "price_expensive": 999,
+  "price_too_expensive": 1999
+}

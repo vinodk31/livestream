@@ -1,0 +1,13 @@
+{
+  "id": "P006",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "trust",
+  "reason": "I'm not putting a client's wedding on an app I've never heard of with no reviews, especially in an Edison banquet hall where the Wi-Fi drops. Most of my couples' videographers already bundle a livestream, so I'd just point them there.",
+  "objection": "No reviews, no colleague who has used it, and nothing here tells me what happens when the venue Wi-Fi fails mid-pheras with relatives in India watching. If it breaks, it's my reputation, not theirs.",
+  "would_change_my_mind": "A planner or photographer I know telling me they ran a full Indian wedding on it at a hall with bad Wi-Fi and it held up, plus real reviews I can read.",
+  "price_too_cheap": 5,
+  "price_cheap": 19,
+  "price_expensive": 79,
+  "price_too_expensive": 150
+}

@@ -1,0 +1,13 @@
+{
+  "id": "P015",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "habit",
+  "reason": "We already put everything on YouTube Live or a Zoom link and drop it in the family WhatsApp group, and it works fine. If I needed something, I'd use the free 40-viewer tier before I paid anything.",
+  "objection": "The wedding videographer will probably livestream it anyway as part of the package, so paying for another tool feels like paying twice for the same thing.",
+  "would_change_my_mind": "If the videographer doesn't offer a stream and more than 40 households abroad want to watch privately, I might pay the $29 once for the recording and the bigger audience.",
+  "price_too_cheap": 2,
+  "price_cheap": 9,
+  "price_expensive": 29,
+  "price_too_expensive": 60
+}

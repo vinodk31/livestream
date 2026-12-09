@@ -1,0 +1,13 @@
+{
+  "id": "P010",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "habit",
+  "reason": "Our weekly kirtan and monthly programmes already go out on YouTube and Facebook Live for free with no viewer cap, and the sangat in Pune and London know where to find them. I might try the free plan for a family memorial, but I'm not paying $39 a month to cap viewers at 300 when I get unlimited for nothing.",
+  "objection": "40 viewers free and 60 on Basic is nothing for a community event, and I have no idea if this new tool holds up when the stream matters. If it drops during an ardas, I'm the one who answers for it.",
+  "would_change_my_mind": "A flat monthly price around $15 for unlimited private events with 300+ viewers, plus a month of trial events where I can see it stay up for viewers in India on mobile data.",
+  "price_too_cheap": 2,
+  "price_cheap": 8,
+  "price_expensive": 20,
+  "price_too_expensive": 35
+}

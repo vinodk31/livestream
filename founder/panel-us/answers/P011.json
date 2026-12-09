@@ -1,0 +1,13 @@
+{
+  "id": "P011",
+  "buys": true,
+  "purchases_first_month": 1,
+  "reason_code": "need",
+  "reason": "My mother's sisters and half the family in Pune can't fly over, and a private link with a proper invitation feels far more respectful than telling them to watch on Facebook like the temple does. For the wedding $29 for 300 viewers and a recording is nothing next to what we're spending on cards and the photographer, so I'd pay for Plus, but only once I know our videographer can plug in through OBS.",
+  "objection": "Who actually sets this up and runs the camera on the day? I'm not holding a phone during the pheras, and if the stream drops while elders in India are watching, that's embarrassing in front of the whole family.",
+  "would_change_my_mind": "If our videographer won't or can't connect it, I'd skip it and just ask them to stream or record it their own way.",
+  "price_too_cheap": 5,
+  "price_cheap": 15,
+  "price_expensive": 75,
+  "price_too_expensive": 150
+}

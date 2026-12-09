@@ -1,0 +1,13 @@
+{
+  "id": "P005",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "quality",
+  "reason": "For my father-in-law's memorial I can't gamble on a new service. Nothing here says it will play on a weak 3G connection in Pune, and the elders already know how to join a Zoom or WhatsApp video call, so I'd stick with that.",
+  "objection": "Will it actually play for my aunts in India on slow mobile data without buffering, and will they manage the link without someone calling to help them? If the stream freezes during the puja, there's no second chance.",
+  "would_change_my_mind": "Seeing it work first: a test link I can send to two relatives in Pune that plays smoothly on their phones on mobile data, plus a promise that it automatically drops to lower quality on slow connections.",
+  "price_too_cheap": 5,
+  "price_cheap": 19,
+  "price_expensive": 79,
+  "price_too_expensive": 150
+}

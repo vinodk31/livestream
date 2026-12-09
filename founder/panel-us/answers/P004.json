@@ -1,0 +1,13 @@
+{
+  "id": "P004",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "habit",
+  "reason": "We already put my cousin's engagement on YouTube Live and Zoom for free, and everyone in India managed to watch. The invitation and RSVP part is nice, but WhatsApp groups already do that for us, so I don't see why I'd pay.",
+  "objection": "The hard part isn't the link, it's who sets it up and runs the camera on the day, and whether it holds up on the banquet hall's bad Wi-Fi in Edison. Nothing here tells me it handles that better than YouTube does.",
+  "would_change_my_mind": "If they sent someone, or gave a dead-simple guarantee, that the stream stays up on a weak venue connection and someone handles the camera so my family doesn't have to.",
+  "price_too_cheap": 3,
+  "price_cheap": 9,
+  "price_expensive": 29,
+  "price_too_expensive": 60
+}

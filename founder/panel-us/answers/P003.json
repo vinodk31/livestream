@@ -1,0 +1,13 @@
+{
+  "id": "P003",
+  "buys": true,
+  "purchases_first_month": 1,
+  "reason_code": "price",
+  "reason": "Forty viewers is useless for an Indian wedding, but $29 one time for 300 viewers plus a recording is something I can fold into a client's package without a subscription. I'd buy a single Plus pass for my next booked wedding, not before.",
+  "objection": "It's a brand I've never heard of, and if the stream drops on someone's wedding day it's my reputation on the line, not theirs.",
+  "would_change_my_mind": "A bad free test run, meaning the stream stutters or relatives in India can't open the link, would turn me back to plain Facebook Live.",
+  "price_too_cheap": 5,
+  "price_cheap": 15,
+  "price_expensive": 39,
+  "price_too_expensive": 60
+}

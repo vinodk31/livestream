@@ -1,0 +1,13 @@
+{
+  "id": "P013",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "convenience",
+  "reason": "For a wedding I'm not trusting the stream to someone's phone browser. We'd book a videographer who does the livestream as part of the package, and my cousin would just send everyone a YouTube or Zoom link like the temple does with Facebook Live.",
+  "objection": "It gives me a link and RSVPs, but nobody to actually set it up and run the camera on the day, and that's the part that goes wrong.",
+  "would_change_my_mind": "If my cousin or our videographer said they'd use it and handle it for us, or if it came with someone who sets it up and runs the stream on the day.",
+  "price_too_cheap": 5,
+  "price_cheap": 29,
+  "price_expensive": 99,
+  "price_too_expensive": 250
+}

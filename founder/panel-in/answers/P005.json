@@ -1,0 +1,13 @@
+{
+  "id": "P005",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "trust",
+  "reason": "For my father's memorial there is no second take; if an unknown app drops the stream, my relatives in the US and Gulf miss it and I am the one blamed. I would rather pay the photographer's team to stream it on a private YouTube link or Zoom that everyone already knows.",
+  "objection": "I've never heard of HearthLive. Who is behind it, and what happens if the stream fails in the middle of the rites with 100 people watching from abroad?",
+  "would_change_my_mind": "Seeing a relative or someone in my community use it for a real ceremony without problems, plus a free test run and someone I can call on the day if it breaks.",
+  "price_too_cheap": 99,
+  "price_cheap": 499,
+  "price_expensive": 1999,
+  "price_too_expensive": 4000
+}

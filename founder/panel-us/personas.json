@@ -1,0 +1,222 @@
+[
+ {
+  "id": "P001",
+  "name": "Isla",
+  "age": 51,
+  "segment": "Family arranging a memorial, funeral or puja",
+  "income": 74000,
+  "behaviour": "Price-sensitive, one-off buyer",
+  "behaviour_how": "Will pay for one big day only if it is cheap and has no subscription.",
+  "objection": "Free plan only allows 40 viewers; my family is bigger than that",
+  "habit": "your temple streams Sunday aarti on Facebook Live"
+ },
+ {
+  "id": "P002",
+  "name": "Maeve",
+  "age": 36,
+  "segment": "Family organising a wedding or engagement",
+  "income": 174000,
+  "behaviour": "Privacy-conscious",
+  "behaviour_how": "Doesn't want a family funeral or wedding public on YouTube or Facebook.",
+  "objection": "Who sets it up and runs the camera on the day?",
+  "habit": "your temple streams Sunday aarti on Facebook Live"
+ },
+ {
+  "id": "P003",
+  "name": "Clara",
+  "age": 32,
+  "segment": "Photographer or wedding planner adding streaming for clients",
+  "income": 85000,
+  "behaviour": "Price-sensitive, one-off buyer",
+  "behaviour_how": "Will pay for one big day only if it is cheap and has no subscription.",
+  "objection": "Free plan only allows 40 viewers; my family is bigger than that",
+  "habit": "your temple streams Sunday aarti on Facebook Live"
+ },
+ {
+  "id": "P004",
+  "name": "Kofi",
+  "age": 40,
+  "segment": "Family organising a wedding or engagement",
+  "income": 114000,
+  "behaviour": "Uses free tools already",
+  "behaviour_how": "Streams on YouTube Live, Facebook Live or Zoom and sees no reason to pay.",
+  "objection": "Who sets it up and runs the camera on the day?",
+  "habit": "the venue is a banquet hall in Edison with unreliable Wi-Fi"
+ },
+ {
+  "id": "P005",
+  "name": "Ivy",
+  "age": 41,
+  "segment": "Family arranging a memorial, funeral or puja",
+  "income": 163000,
+  "behaviour": "Wants it to look premium",
+  "behaviour_how": "Spends on cards, decor and photographers so elders in India feel included.",
+  "objection": "Will relatives in India manage the link and will it play on slow connections?",
+  "habit": "your family WhatsApp group spans New Jersey, Pune, Dubai and London"
+ },
+ {
+  "id": "P006",
+  "name": "Ines",
+  "age": 55,
+  "segment": "Photographer or wedding planner adding streaming for clients",
+  "income": 99000,
+  "behaviour": "Trust and reviews first",
+  "behaviour_how": "Won't use a new app for a big day without reviews or a friend who used it.",
+  "objection": "The wedding videographer may already offer a livestream",
+  "habit": "the venue is a banquet hall in Edison with unreliable Wi-Fi"
+ },
+ {
+  "id": "P007",
+  "name": "Liam",
+  "age": 52,
+  "segment": "Family arranging a memorial, funeral or puja",
+  "income": 103000,
+  "behaviour": "Uses free tools already",
+  "behaviour_how": "Streams on YouTube Live, Facebook Live or Zoom and sees no reason to pay.",
+  "objection": "YouTube Live, Facebook Live and Zoom are free and everyone already has them",
+  "habit": "your family WhatsApp group spans New Jersey, Pune, Dubai and London"
+ },
+ {
+  "id": "P008",
+  "name": "Victor",
+  "age": 29,
+  "segment": "Family organising a wedding or engagement",
+  "income": 141000,
+  "behaviour": "Delegates tech to a younger relative",
+  "behaviour_how": "Hands anything technical to a teenager or cousin and goes with what they recommend.",
+  "objection": "I've never heard of HearthLive; can I trust a new app on a big day?",
+  "habit": "your family WhatsApp group spans New Jersey, Pune, Dubai and London"
+ },
+ {
+  "id": "P009",
+  "name": "Felix",
+  "age": 60,
+  "segment": "Temple, gurdwara or community association organiser",
+  "income": 52000,
+  "behaviour": "Price-sensitive, one-off buyer",
+  "behaviour_how": "Will pay for one big day only if it is cheap and has no subscription.",
+  "objection": "YouTube Live, Facebook Live and Zoom are free and everyone already has them",
+  "habit": "you streamed your father's 70th on Zoom and half the elders couldn't get in"
+ },
+ {
+  "id": "P010",
+  "name": "Marcus",
+  "age": 37,
+  "segment": "Temple, gurdwara or community association organiser",
+  "income": 63000,
+  "behaviour": "Repeat organiser",
+  "behaviour_how": "Runs events every week or month and compares tools on reliability and cost over time.",
+  "objection": "Free plan only allows 40 viewers; my family is bigger than that",
+  "habit": "your family WhatsApp group spans New Jersey, Pune, Dubai and London"
+ },
+ {
+  "id": "P011",
+  "name": "Hana",
+  "age": 48,
+  "segment": "Family organising a wedding or engagement",
+  "income": 96000,
+  "behaviour": "Wants it to look premium",
+  "behaviour_how": "Spends on cards, decor and photographers so elders in India feel included.",
+  "objection": "Who sets it up and runs the camera on the day?",
+  "habit": "your temple streams Sunday aarti on Facebook Live"
+ },
+ {
+  "id": "P012",
+  "name": "Nico",
+  "age": 48,
+  "segment": "Photographer or wedding planner adding streaming for clients",
+  "income": 132000,
+  "behaviour": "Repeat organiser",
+  "behaviour_how": "Runs events every week or month and compares tools on reliability and cost over time.",
+  "objection": "The wedding videographer may already offer a livestream",
+  "habit": "the venue is a banquet hall in Edison with unreliable Wi-Fi"
+ },
+ {
+  "id": "P013",
+  "name": "Freya",
+  "age": 31,
+  "segment": "Family organising a wedding or engagement",
+  "income": 156000,
+  "behaviour": "Delegates tech to a younger relative",
+  "behaviour_how": "Hands anything technical to a teenager or cousin and goes with what they recommend.",
+  "objection": "Who sets it up and runs the camera on the day?",
+  "habit": "your temple streams Sunday aarti on Facebook Live"
+ },
+ {
+  "id": "P014",
+  "name": "Rohan",
+  "age": 35,
+  "segment": "Family organising a wedding or engagement",
+  "income": 164000,
+  "behaviour": "Wants it to look premium",
+  "behaviour_how": "Spends on cards, decor and photographers so elders in India feel included.",
+  "objection": "YouTube Live, Facebook Live and Zoom are free and everyone already has them",
+  "habit": "you streamed your father's 70th on Zoom and half the elders couldn't get in"
+ },
+ {
+  "id": "P015",
+  "name": "Finn",
+  "age": 51,
+  "segment": "Family organising a wedding or engagement",
+  "income": 145000,
+  "behaviour": "Uses free tools already",
+  "behaviour_how": "Streams on YouTube Live, Facebook Live or Zoom and sees no reason to pay.",
+  "objection": "The wedding videographer may already offer a livestream",
+  "habit": "your family WhatsApp group spans New Jersey, Pune, Dubai and London"
+ },
+ {
+  "id": "P016",
+  "name": "Caleb",
+  "age": 41,
+  "segment": "Temple, gurdwara or community association organiser",
+  "income": 97000,
+  "behaviour": "Privacy-conscious",
+  "behaviour_how": "Doesn't want a family funeral or wedding public on YouTube or Facebook.",
+  "objection": "Will relatives in India manage the link and will it play on slow connections?",
+  "habit": "the venue is a banquet hall in Edison with unreliable Wi-Fi"
+ },
+ {
+  "id": "P017",
+  "name": "Mason",
+  "age": 59,
+  "segment": "Temple, gurdwara or community association organiser",
+  "income": 103000,
+  "behaviour": "Uses free tools already",
+  "behaviour_how": "Streams on YouTube Live, Facebook Live or Zoom and sees no reason to pay.",
+  "objection": "Will relatives in India manage the link and will it play on slow connections?",
+  "habit": "the venue is a banquet hall in Edison with unreliable Wi-Fi"
+ },
+ {
+  "id": "P018",
+  "name": "Quinn",
+  "age": 35,
+  "segment": "Family arranging a memorial, funeral or puja",
+  "income": 176000,
+  "behaviour": "Delegates tech to a younger relative",
+  "behaviour_how": "Hands anything technical to a teenager or cousin and goes with what they recommend.",
+  "objection": "Will relatives in India manage the link and will it play on slow connections?",
+  "habit": "your temple streams Sunday aarti on Facebook Live"
+ },
+ {
+  "id": "P019",
+  "name": "Min",
+  "age": 31,
+  "segment": "Family organising a wedding or engagement",
+  "income": 189000,
+  "behaviour": "Uses free tools already",
+  "behaviour_how": "Streams on YouTube Live, Facebook Live or Zoom and sees no reason to pay.",
+  "objection": "Will relatives in India manage the link and will it play on slow connections?",
+  "habit": "you streamed your father's 70th on Zoom and half the elders couldn't get in"
+ },
+ {
+  "id": "P020",
+  "name": "Julian",
+  "age": 35,
+  "segment": "Photographer or wedding planner adding streaming for clients",
+  "income": 82000,
+  "behaviour": "Trust and reviews first",
+  "behaviour_how": "Won't use a new app for a big day without reviews or a friend who used it.",
+  "objection": "The wedding videographer may already offer a livestream",
+  "habit": "your family WhatsApp group spans New Jersey, Pune, Dubai and London"
+ }
+]

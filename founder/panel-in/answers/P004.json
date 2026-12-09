@@ -1,0 +1,13 @@
+{
+  "id": "P004",
+  "buys": true,
+  "purchases_first_month": 1,
+  "reason_code": "need",
+  "reason": "We have a wedding coming up and half the family is in Dubai and Toronto, so I need something better than a shaky WhatsApp video call. The free 40 viewers won't cover us, but ₹999 for Plus with 300 viewers and a recording is nothing next to what we're spending on decor and photographers.",
+  "objection": "I've never heard of HearthLive, and if the stream freezes or the link fails during the pheras, there's no second take. Relatives abroad will remember that, not the invitation design.",
+  "would_change_my_mind": "If a test run before the wedding showed the stream lagging or looking cheap on my aunt's phone in Toronto, I'd drop it and pay the photographer's team to stream on YouTube instead.",
+  "price_too_cheap": 199,
+  "price_cheap": 999,
+  "price_expensive": 4000,
+  "price_too_expensive": 10000
+}

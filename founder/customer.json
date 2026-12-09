@@ -1,0 +1,37 @@
+{
+  "business": "HearthLive: a web app to send a themed invitation with RSVP and live-stream the event to the same link, no app or account for guests",
+  "target": "Indian families and small organisers hosting a wedding, birthday, memorial or religious service who want relatives who can't attend (often abroad) to RSVP and watch live",
+  "where": "India (metro and tier-2 cities), with guests in India, the Gulf, UK, US and Canada",
+  "age": [26, 58],
+  "segments": [
+    {"name": "Family organising a wedding or engagement", "share": 0.40, "income": [600000, 2500000]},
+    {"name": "Family arranging a memorial, funeral or puja", "share": 0.20, "income": [300000, 1500000]},
+    {"name": "Temple, church or community group organiser", "share": 0.20, "income": [300000, 1200000]},
+    {"name": "Photographer or wedding planner adding streaming for clients", "share": 0.20, "income": [400000, 1800000]}
+  ],
+  "behaviours": [
+    {"name": "Uses free tools already", "share": 0.22, "how": "Streams on YouTube Live, Instagram Live or a WhatsApp video call and sees no reason to pay."},
+    {"name": "Delegates tech to a younger relative", "share": 0.16, "how": "Hands anything technical to a nephew or cousin and goes with what they recommend."},
+    {"name": "Wants it to look premium", "share": 0.14, "how": "Spends on cards, decor and photographers so relatives abroad feel included and impressed."},
+    {"name": "Price-sensitive, one-off buyer", "share": 0.16, "how": "Will pay for one big day only if it is cheap and has no subscription."},
+    {"name": "Trust and reviews first", "share": 0.12, "how": "Won't pay a new app online without reviews, a known name or a friend who used it."},
+    {"name": "Privacy-conscious", "share": 0.10, "how": "Doesn't want a family funeral or wedding public on YouTube; wants only invited people to see it."},
+    {"name": "Repeat organiser", "share": 0.10, "how": "Runs events every week or month and compares tools on reliability and cost over time."}
+  ],
+  "objections": [
+    "YouTube Live and WhatsApp video are free and everyone already has them",
+    "Will it work on grandma's phone and on patchy venue Wi-Fi or 4G?",
+    "I've never heard of HearthLive; can I trust a new app on my family's big day?",
+    "Who sets it up and runs the camera on the day?",
+    "Paying for one event feels wasteful",
+    "Relatives are used to WhatsApp; they won't open some other link",
+    "Free plan only allows 40 viewers; my family is bigger than that"
+  ],
+  "habits": [
+    "your family group on WhatsApp has 150 members across four countries",
+    "you used Zoom for a cousin's wedding in 2021 and the sound kept dropping",
+    "you print physical invitation cards and also send a WhatsApp e-invite",
+    "your parents are in India and your siblings live in Dubai and Toronto",
+    "the venue is a banquet hall with Wi-Fi that drops when it's crowded"
+  ]
+}

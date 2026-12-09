@@ -1,0 +1,13 @@
+{
+  "id": "P008",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "trust",
+  "reason": "It's my wedding, I get one shot at it, and I've never heard of HearthLive. My cousin would probably just set up a private YouTube or Zoom link that everyone in Pune and Dubai already knows how to open, and I'd go with that.",
+  "objection": "What if the stream drops in the middle of the pheras and Nani in Pune is staring at a frozen screen? I can't risk a new app nobody has vouched for on the one day that can't be redone.",
+  "would_change_my_mind": "My cousin running a full test on the free plan at a smaller event first, like the engagement or a puja, and it working smoothly for relatives in India on their phones.",
+  "price_too_cheap": 5,
+  "price_cheap": 20,
+  "price_expensive": 75,
+  "price_too_expensive": 150
+}

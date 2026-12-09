@@ -1,0 +1,13 @@
+{
+  "id": "P010",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "habit",
+  "reason": "We already stream family functions on YouTube Live as an unlisted link and drop it in the WhatsApp group, and it costs nothing and has no viewer cap. I might try the free tier for the RSVPs, but I wouldn't pay for a one-time wedding stream.",
+  "objection": "Paying for one event feels wasteful when YouTube is free, and if the link fails on the wedding day with relatives watching from four countries, I've paid to be embarrassed.",
+  "would_change_my_mind": "If the elders abroad genuinely couldn't manage YouTube and the free 40 viewers clearly weren't enough, I'd pay for one event pass, but only if a cousin had used it for their wedding without problems.",
+  "price_too_cheap": 49,
+  "price_cheap": 199,
+  "price_expensive": 699,
+  "price_too_expensive": 1500
+}

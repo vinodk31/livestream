@@ -1,0 +1,13 @@
+{
+  "id": "P018",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "habit",
+  "reason": "For a memorial my cousin would just set up a Zoom or Facebook Live like the temple does for aarti, and everyone in India already knows how to open those. If we did try this, the free 40 viewers would probably cover it, so I wouldn't be paying.",
+  "objection": "I have no idea if my aunts in India on patchy mobile data can open this link and actually watch without it freezing in the middle of the puja. A memorial isn't something you get to redo if the stream fails.",
+  "would_change_my_mind": "My cousin testing it and telling me it plays fine on a slow connection in India, plus a recording we can send to relatives who miss it, since we'd want to keep the ceremony.",
+  "price_too_cheap": 3,
+  "price_cheap": 10,
+  "price_expensive": 40,
+  "price_too_expensive": 80
+}
